@@ -4,6 +4,14 @@ Start with the written findings, then open the supporting tables when you need
 the numbers. The selected model is a balanced Random Forest using the 22 columns
 in the `full` column set.
 
+## Sprint closeout
+
+Start with the [integrated Sprint 2 summary](sprint2_summary.md) for the full
+story, then use the [six-slide presentation](presentations/README.md) and
+[PM-1 closeout/Sprint 3 checklist](closeout_and_sprint3_handoff.md).
+The presentation is prepared for review; its actual rehearsal and delivery
+times have not been recorded.
+
 ## Suggested reading order
 
 1. [Model comparison and decision](comparisons/model_comparison.md) explains
