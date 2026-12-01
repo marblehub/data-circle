@@ -1,0 +1,62 @@
+{
+  "scope": "Development folds only; the labelled holdout is not used.",
+  "selected_model_run": "sprint2-rf-419c9f7abddd",
+  "model": "random_forest_balanced",
+  "features": "full",
+  "method": "Grouped permutation importance: for each shared development fold, the setup is fitted on the fitting records only; on that fold's validation records all columns of one group are shuffled together with one row order, and the drop in macro F1 and repair recall is recorded.",
+  "repeats_per_group_and_fold": 5,
+  "random_seed": 42,
+  "folds": 5,
+  "records_evaluated_per_fold": [
+    9504,
+    9504,
+    9504,
+    9504,
+    9504
+  ],
+  "groups": {
+    "technical": [
+      "extraction_type_class",
+      "waterpoint_type_group",
+      "source_type"
+    ],
+    "management": [
+      "management_group",
+      "payment_type",
+      "scheme_management",
+      "permit",
+      "public_meeting"
+    ],
+    "water_quality": [
+      "water_quality"
+    ],
+    "numeric": [
+      "population",
+      "gps_height"
+    ],
+    "quantity": [
+      "quantity",
+      "quantity_group"
+    ],
+    "age": [
+      "pump_age",
+      "pump_age_missing"
+    ],
+    "missing": [
+      "population_missing",
+      "gps_height_zero",
+      "coordinate_unusable"
+    ],
+    "location": [
+      "region",
+      "basin",
+      "longitude_screened",
+      "latitude_screened"
+    ]
+  },
+  "limitations": [
+    "Measures how much this fitted model relies on a group, not why pumps fail.",
+    "Correlated groups can share credit (for example location and age): shuffling one group may understate it when another carries similar information.",
+    "Results describe regions already in the data (main development folds)."
+  ]
+}

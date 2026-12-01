@@ -402,11 +402,73 @@ def run_regions(training, plan, *, on_progress=logger.info):
 
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Issue #27: grouped permutation importance of the selected setup
+# ---------------------------------------------------------------------------
+
+
+def run_importance(training, plan, *, on_progress=logger.info):
+    """How much the selected setup relies on each column group (development only)."""
+    from team_wtm.analysis.importance import (
+        REPEATS,
+        grouped_permutation_importance,
+        groups_in_option,
+        summarize_importance,
+    )
+
+    on_progress(
+        f"Grouped permutation importance: {MODEL_NAME} with '{FINAL_OPTION}', "
+        f"{REPEATS} shuffles per group and fold ..."
+    )
+    rows = grouped_permutation_importance(training, plan, on_progress=on_progress)
+    groups = groups_in_option(FINAL_OPTION)
+    summary = summarize_importance(rows, groups)
+    folder = REPORT_DIR / "feature_checks"
+    folder.mkdir(parents=True, exist_ok=True)
+    rows.to_csv(folder / "pm3_importance_fold_scores.csv", index=False)
+    summary.to_csv(folder / "pm3_importance_table.csv", index=False)
+    manifest = json.loads((REPORT_DIR / "final_model.json").read_text())
+    description = {
+        "scope": "Development folds only; the labelled holdout is not used.",
+        "selected_model_run": manifest["run_id"],
+        "model": MODEL_NAME,
+        "features": FINAL_OPTION,
+        "method": (
+            "Grouped permutation importance: for each shared development fold, the "
+            "setup is fitted on the fitting records only; on that fold's validation "
+            "records all columns of one group are shuffled together with one row "
+            "order, and the drop in macro F1 and repair recall is recorded."
+        ),
+        "repeats_per_group_and_fold": REPEATS,
+        "random_seed": RANDOM_SEED,
+        "folds": int(rows["fold"].nunique()),
+        "records_evaluated_per_fold": sorted(
+            int(n) for n in rows.groupby("fold")["validation_rows"].first()
+        ),
+        "groups": groups,
+        "limitations": [
+            "Measures how much this fitted model relies on a group, not why pumps fail.",
+            (
+                "Correlated groups can share credit (for example location and age): "
+                "shuffling one group may understate it when another carries similar "
+                "information."
+            ),
+            "Results describe regions already in the data (main development folds).",
+        ],
+    }
+    (folder / "pm3_importance_summary.json").write_text(
+        json.dumps(description, indent=2) + "\n"
+    )
+    on_progress(summary.round(4).to_string(index=False))
+    return summary
+
+
 EXPERIMENTS = {
     "ladder": run_ladder,
     "h6": run_h6,
     "groups": run_groups,
     "regions": run_regions,
+    "importance": run_importance,
 }
 
 
@@ -453,6 +515,7 @@ def run_feature_checks(experiment, *, on_progress=None):
                 "comparisons/quantity_cv_scores.csv",
                 "feature_checks/pm3_groups_by_region.csv",
             ],
+            "importance": [],
         }
         run.record_inputs(
             {name: REPORT_DIR / name for name in dependencies[experiment]}
@@ -465,6 +528,7 @@ def run_feature_checks(experiment, *, on_progress=None):
             "h6": "pm3_h6",
             "groups": "pm3_groups",
             "regions": "pm3_region",
+            "importance": "pm3_importance",
         }[experiment]
         paths = sorted((REPORT_DIR / "feature_checks").glob(f"{prefix}_*"))
         run.archive(paths, REPORT_DIR)

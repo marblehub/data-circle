@@ -243,3 +243,60 @@ def region_transfer_long(table):
     order = table.sort_values("repair_recall_main")["region"].tolist()
     long["region"] = pd.Categorical(long["region"], order, ordered=True)
     return long.sort_values(["region", "validation"]).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# Model explanation: grouped permutation importance
+# ---------------------------------------------------------------------------
+
+IMPORTANCE_DIR = SETTINGS.report_dir / "feature_checks"
+
+GROUP_LABELS = {
+    "location": "Location (region, basin, coordinates)",
+    "technical": "Pump technology and water source",
+    "quantity": "Water quantity",
+    "management": "Management and payment",
+    "age": "Pump age",
+    "numeric": "Population and elevation",
+    "water_quality": "Water quality",
+    "missing": "Missing-value flags",
+}
+
+
+def read_importance(manifest=MANIFEST, folder=IMPORTANCE_DIR):
+    """Importance table and description, only if they explain the selected model.
+
+    The importance report records the model run, model and column set it was
+    computed for. If any of these differs from the manifest, it is refused.
+    """
+    import json
+
+    description = json.loads((folder / "pm3_importance_summary.json").read_text())
+    settings = read_json(manifest)
+    expected = {
+        "selected_model_run": settings["run_id"],
+        "model": settings["settings"]["model"],
+        "features": settings["settings"]["features"],
+    }
+    found = {key: description.get(key) for key in expected}
+    if found != expected:
+        raise ValueError(
+            f"Importance report does not match the selected model: {found} != {expected}"
+        )
+    table = pd.read_csv(folder / "pm3_importance_table.csv")
+    return table, description
+
+
+def importance_view(table):
+    """Readable importance table, largest macro F1 drop first."""
+    view = pd.DataFrame(
+        {
+            "Column group": table["group"].map(GROUP_LABELS).fillna(table["group"]),
+            "Columns": table["columns"],
+            "Macro F1 drop": table["macro_f1_drop_mean"],
+            "Macro F1 drop std": table["macro_f1_drop_std"],
+            "Repair recall drop": table["repair_recall_drop_mean"],
+            "Repair recall drop std": table["repair_recall_drop_std"],
+        }
+    )
+    return view.sort_values("Macro F1 drop", ascending=False).reset_index(drop=True)

@@ -158,3 +158,41 @@ def test_region_transfer_long_has_seen_and_unseen_rows():
     assert len(long) == 4
     assert set(long["validation"]) == {"Region seen in training", "Region unseen"}
     assert long["region"].cat.categories.tolist() == ["B", "A"]  # low recall first
+
+
+def write_importance(folder, run_id="run-123"):
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "pm3_importance_summary.json").write_text(
+        json.dumps(
+            {
+                "selected_model_run": run_id,
+                "model": "random_forest_balanced",
+                "features": "full",
+            }
+        )
+    )
+    pd.DataFrame(
+        {
+            "group": ["age", "location"],
+            "columns": ["pump_age, pump_age_missing", "region, basin"],
+            "macro_f1_drop_mean": [0.01, 0.15],
+            "macro_f1_drop_std": [0.003, 0.008],
+            "repair_recall_drop_mean": [0.07, 0.43],
+            "repair_recall_drop_std": [0.01, 0.02],
+        }
+    ).to_csv(folder / "pm3_importance_table.csv", index=False)
+
+
+def test_importance_for_the_selected_run_is_shown_largest_first(manifest, tmp_path):
+    folder = tmp_path / "importance"
+    write_importance(folder)
+    table, _ = results.read_importance(manifest, folder)
+    view = results.importance_view(table)
+    assert view["Column group"].tolist()[0].startswith("Location")
+
+
+def test_importance_for_another_run_is_refused(manifest, tmp_path):
+    folder = tmp_path / "importance"
+    write_importance(folder, run_id="old-run")
+    with pytest.raises(ValueError, match="does not match the selected model"):
+        results.read_importance(manifest, folder)
