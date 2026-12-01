@@ -196,3 +196,15 @@ def test_importance_for_another_run_is_refused(manifest, tmp_path):
     write_importance(folder, run_id="old-run")
     with pytest.raises(ValueError, match="does not match the selected model"):
         results.read_importance(manifest, folder)
+
+
+def test_hypotheses_cover_h1_to_h6_with_status_and_open_questions():
+    view = results.hypotheses_view()
+    assert view["ID"].tolist() == [f"H{i}" for i in range(1, 7)]
+    assert set(view["Status"]) <= {
+        results.SUPPORTED,
+        results.SUPPORTED_WITH_LIMITS,
+        results.PARTLY,
+    }
+    assert view["Still open"].str.len().gt(0).all()
+    assert not view["Evidence"].str.contains("cause", case=False).any()

@@ -300,3 +300,111 @@ def importance_view(table):
         }
     )
     return view.sort_values("Macro F1 drop", ascending=False).reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# Hypotheses H1-H6 (wording from reports/sprint1/research_framework.md)
+# ---------------------------------------------------------------------------
+
+SUPPORTED = "Supported"
+SUPPORTED_WITH_LIMITS = "Supported, with limits"
+PARTLY = "Partly supported"
+
+HYPOTHESES = [
+    {
+        "id": "H1",
+        "hypothesis": "Older waterpoints have a lower working share than newer ones.",
+        "status": PARTLY,
+        "evidence": (
+            "Sprint 1: youngest 71.5% working vs oldest 31.4%. Model: adding age "
+            "raises macro F1 only 0.616 → 0.631; shuffling age lowers it by 0.015."
+        ),
+        "open_question": (
+            "Age is unknown for whole regions (95% of unknown ages are in six "
+            "regions), so age and region cannot be separated; no age evidence in "
+            "Dodoma, Kagera, Mbeya and Tabora."
+        ),
+        "sources": "sprint1/README.md; pm3_ladder_*; pm3_importance_*; pm3_groups_*",
+    },
+    {
+        "id": "H2",
+        "hypothesis": "The distribution of pump states differs by location.",
+        "status": SUPPORTED_WITH_LIMITS,
+        "evidence": (
+            "Location is the group the model relies on most (macro F1 drop 0.157; "
+            "repair recall drop 0.427) and adds the most in the ladder (+0.045)."
+        ),
+        "open_question": (
+            "The pattern does not transfer: in regions not seen in training, "
+            "repair recall falls from 0.49 to 0.04."
+        ),
+        "sources": "pm3_importance_*; pm3_ladder_*; pm3_region_*",
+    },
+    {
+        "id": "H3",
+        "hypothesis": (
+            "Waterpoints with enough water have a higher working share than dry or "
+            "insufficient-water ones."
+        ),
+        "status": SUPPORTED_WITH_LIMITS,
+        "evidence": (
+            "Sprint 1: enough-water groups work more often. Model: removing quantity "
+            "lowers macro F1 0.683 → 0.658; shuffling it lowers it by 0.119."
+        ),
+        "open_question": (
+            "Quantity is recorded in the same inspection as the status, so it may "
+            "not be known before a visit (possible leakage, not proven)."
+        ),
+        "sources": "sprint1/README.md; quantity_*; pm3_importance_*",
+    },
+    {
+        "id": "H4",
+        "hypothesis": "Pump states differ among extraction technologies and outlet types.",
+        "status": SUPPORTED,
+        "evidence": (
+            "Pump technology and water source is the second most relied-on group "
+            "(macro F1 drop 0.150; repair recall drop 0.266)."
+        ),
+        "open_question": "Small and mixed 'other' categories need care.",
+        "sources": "sprint1/README.md; pm3_importance_*",
+    },
+    {
+        "id": "H5",
+        "hypothesis": "Pump states differ among management and payment groups.",
+        "status": SUPPORTED,
+        "evidence": (
+            "Management and payment matter more for repairs than overall "
+            "(repair recall drop 0.226; macro F1 drop 0.081)."
+        ),
+        "open_question": (
+            "Direction unknown: payment may fund repairs, or people may stop paying "
+            "after a breakdown."
+        ),
+        "sources": "sprint1/README.md; pm3_importance_*",
+    },
+    {
+        "id": "H6",
+        "hypothesis": "Combining feature groups improves prediction over a single field.",
+        "status": SUPPORTED,
+        "evidence": (
+            "Same model and folds: quantity alone 0.420, waterpoint type alone 0.315, "
+            "all groups combined 0.683 macro F1."
+        ),
+        "open_question": "Tested with one model type only.",
+        "sources": "pm3_h6_*",
+    },
+]
+
+
+def hypotheses_view():
+    """H1-H6 as a table: status, evidence and what remains open."""
+    return pd.DataFrame(HYPOTHESES).rename(
+        columns={
+            "id": "ID",
+            "hypothesis": "Hypothesis",
+            "status": "Status",
+            "evidence": "Evidence",
+            "open_question": "Still open",
+            "sources": "Sources",
+        }
+    )

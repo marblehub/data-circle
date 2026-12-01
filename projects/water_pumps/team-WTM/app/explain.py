@@ -94,5 +94,21 @@ st.dataframe(
     width="stretch",
 )
 
+st.header("Hypotheses H1–H6: what the evidence says")
+st.caption(
+    "Wording from the Sprint 1 research framework. 'Supported' means an "
+    "association in the recorded data, not a cause, and not a forecast of future "
+    "failures."
+)
+hypotheses = results.hypotheses_view()
+for _, row in hypotheses.iterrows():
+    with st.container(border=True):
+        st.markdown(f"**{row['ID']} · {row['Status']}** · {row['Hypothesis']}")
+        st.markdown(
+            f"- **Evidence:** {row['Evidence']}\n- **Still open:** {row['Still open']}"
+        )
+        sources = ", ".join(f"`{s.strip()}`" for s in row["Sources"].split(";"))
+        st.caption(f"Sources: {sources}")
+
 st.header("Limitations")
 st.markdown("\n".join(f"- {item}" for item in description["limitations"]))
