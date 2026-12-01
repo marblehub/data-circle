@@ -106,3 +106,55 @@ def test_per_condition_view_stops_on_missing_setup(manifest):
     table = results.read_table("per_condition", manifest)
     with pytest.raises(ValueError, match="No per-condition scores"):
         results.per_condition_view(table, "logistic_regression", "base")
+
+
+def test_group_view_keeps_small_groups_and_flags_them():
+    table = pd.DataFrame(
+        {
+            "region": ["A", "B"],
+            "records": [500, 40],
+            "repair_records": [60, 3],
+            "repair_recall": [0.5, 0.0],
+            "missed_repairs": [30, 3],
+            "false_repair_alarms": [20, 0],
+            "macro_f1": [0.7, 0.4],
+            "too_small": [False, True],
+        }
+    )
+    view = results.group_view(table, "region")
+    assert view["Region"].tolist() == ["A", "B"]
+    assert view["Reliable"].tolist() == [True, False]
+    assert view["Records"].sum() == 540
+
+
+def test_unknown_age_concentration_names_main_regions():
+    region_age = pd.DataFrame(
+        {
+            "region": ["A", "A", "B", "C", "C"],
+            "age": ["known", "unknown", "unknown", "known", "unknown"],
+            "records": [90, 10, 50, 50, 50],
+        }
+    )
+    table, main, share = results.unknown_age_concentration(region_age)
+    assert main == ["B"]  # 100% unknown; C is exactly 50%, not above
+    assert share == pytest.approx(50 / 110)
+    assert table.loc[table["region"].eq("A"), "share_unknown"].item() == 0.1
+
+
+def test_region_transfer_long_has_seen_and_unseen_rows():
+    table = pd.DataFrame(
+        {
+            "region": ["A", "B"],
+            "records": [500, 40],
+            "repair_records": [60, 3],
+            "too_small": [False, True],
+            "repair_recall_main": [0.6, 0.1],
+            "missed_repairs_main": [24, 3],
+            "repair_recall_unseen": [0.0, 0.0],
+            "missed_repairs_unseen": [60, 3],
+        }
+    )
+    long = results.region_transfer_long(table)
+    assert len(long) == 4
+    assert set(long["validation"]) == {"Region seen in training", "Region unseen"}
+    assert long["region"].cat.categories.tolist() == ["B", "A"]  # low recall first

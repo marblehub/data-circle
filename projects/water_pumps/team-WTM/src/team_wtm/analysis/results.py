@@ -136,3 +136,110 @@ def per_condition_wide(view):
 def manifest_path(path=None):
     """The manifest to display: an explicit path, or the configured one."""
     return Path(path) if path else MANIFEST
+
+
+# ---------------------------------------------------------------------------
+# Regions and age availability (main development folds)
+# ---------------------------------------------------------------------------
+
+MIN_REPAIRS = SETTINGS.min_repairs
+
+
+def group_view(table, key):
+    """Readable group results with counts and the small-group flag.
+
+    Groups with fewer than ``MIN_REPAIRS`` real repairs keep their row but are
+    marked, because their repair scores are too uncertain to compare.
+    """
+    view = pd.DataFrame(
+        {
+            key.capitalize(): table[key],
+            "Records": table["records"],
+            "Real repairs": table["repair_records"],
+            "Repair recall": table["repair_recall"],
+            "Missed repairs": table["missed_repairs"],
+            "False repair alarms": table["false_repair_alarms"],
+            "Macro F1": table["macro_f1"],
+            "Reliable": ~table["too_small"].astype(bool),
+        }
+    )
+    return view.sort_values("Real repairs", ascending=False, kind="stable").reset_index(
+        drop=True
+    )
+
+
+def unknown_age_concentration(region_age, threshold=0.5):
+    """Where unknown pump ages are: share per region, and the main regions' share.
+
+    Returns (per-region table, list of regions above ``threshold``, their share
+    of all unknown-age records).
+    """
+    records = region_age.pivot_table(
+        index="region", columns="age", values="records", aggfunc="sum", fill_value=0
+    )
+    for column in ("known", "unknown"):
+        if column not in records:
+            records[column] = 0
+    records["share_unknown"] = records["unknown"] / (
+        records["known"] + records["unknown"]
+    )
+    records = records.sort_values("share_unknown", ascending=False)
+    main = records.index[records["share_unknown"] > threshold].tolist()
+    total = records["unknown"].sum()
+    share = float(records.loc[main, "unknown"].sum() / total) if total else 0.0
+    return records.reset_index(), main, share
+
+
+# ---------------------------------------------------------------------------
+# Validation in previously unseen regions (separate from the main folds)
+# ---------------------------------------------------------------------------
+
+
+def split_comparison_view(table):
+    """Main folds against region folds: mean ± std for the key scores."""
+    labels = {
+        "main folds (identical records kept together)": "Main folds: region seen in training",
+        "region folds (validation regions unseen)": "Region folds: region unseen",
+    }
+    rows = []
+    for _, row in table.iterrows():
+        rows.append(
+            {
+                "Validation": labels.get(row["split"], row["split"]),
+                "Macro F1": f"{row['macro_f1_mean']:.3f} ± {row['macro_f1_std']:.3f}",
+                "Accuracy": f"{row['accuracy_mean']:.3f} ± {row['accuracy_std']:.3f}",
+                "Repair recall": (
+                    f"{row['repair_recall_mean']:.3f} ± {row['repair_recall_std']:.3f}"
+                ),
+                "Repair precision": (
+                    f"{row['repair_precision_mean']:.3f} "
+                    f"± {row['repair_precision_std']:.3f}"
+                ),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def region_transfer_long(table):
+    """One row per region and validation type, for a seen-vs-unseen chart."""
+    parts = []
+    for suffix, label in (
+        ("main", "Region seen in training"),
+        ("unseen", "Region unseen"),
+    ):
+        parts.append(
+            pd.DataFrame(
+                {
+                    "region": table["region"],
+                    "real_repairs": table["repair_records"],
+                    "too_small": table["too_small"].astype(bool),
+                    "validation": label,
+                    "repair_recall": table[f"repair_recall_{suffix}"],
+                    "missed_repairs": table[f"missed_repairs_{suffix}"],
+                }
+            )
+        )
+    long = pd.concat(parts, ignore_index=True)
+    order = table.sort_values("repair_recall_main")["region"].tolist()
+    long["region"] = pd.Categorical(long["region"], order, ordered=True)
+    return long.sort_values(["region", "validation"]).reset_index(drop=True)
