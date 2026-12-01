@@ -1,0 +1,108 @@
+"""Checks for the dashboard result tables (no model fitting, no raw data)."""
+
+import json
+
+import pandas as pd
+import pytest
+
+from team_wtm.analysis import results
+from team_wtm.artifacts import report_ref
+
+
+@pytest.fixture
+def manifest(tmp_path):
+    reports = tmp_path / "reports"
+    (reports / "comparisons").mkdir(parents=True)
+    (reports / "final").mkdir()
+    comparison = reports / "comparisons" / "model_comparison_table.csv"
+    pd.DataFrame(
+        {
+            "model": ["majority_baseline", "random_forest_balanced"],
+            "features": ["none", "base"],
+            "folds": [5, 5],
+            "macro_f1_mean": [0.235, 0.616],
+            "macro_f1_std": [0.0, 0.008],
+            "accuracy_mean": [0.54, 0.71],
+            "repair_recall_mean": [0.0, 0.51],
+            "repair_precision_mean": [0.0, 0.25],
+            "missed_repairs_mean": [691.0, 339.0],
+            "false_repair_alarms_mean": [0.0, 1048.0],
+        }
+    ).to_csv(comparison, index=False)
+    per_condition = reports / "comparisons" / "per_class_scores.csv"
+    rows = [
+        ("random_forest_balanced", "full", condition, metric, 0.5, 0.01, 5)
+        for condition in results.CONDITIONS
+        for metric in results.METRICS
+    ]
+    pd.DataFrame(
+        rows,
+        columns=["model", "features", "condition", "metric", "mean", "std", "folds"],
+    ).to_csv(per_condition, index=False)
+    holdout = reports / "final" / "holdout_result.json"
+    holdout.write_text(
+        json.dumps({"scores": {"fit_rows": 47520, "holdout_rows": 11880}})
+    )
+    path = reports / "final_model.json"
+    path.write_text(
+        json.dumps(
+            {
+                "run_id": "run-123",
+                "settings": {
+                    "model": "random_forest_balanced",
+                    "features": "full",
+                    "feature_columns": [f"c{i}" for i in range(22)],
+                },
+                "reports": {
+                    name: report_ref(file, relative_to=reports)
+                    for name, file in [
+                        ("model_comparison", comparison),
+                        ("per_condition", per_condition),
+                        ("holdout", holdout),
+                    ]
+                },
+            }
+        )
+    )
+    return path
+
+
+def test_identity_names_run_model_columns_and_counts(manifest):
+    identity = results.model_identity(manifest)
+    assert identity.run_id == "run-123"
+    assert identity.feature_count == 22
+    assert identity.development_records == 47520
+    assert identity.folds == 5
+    caption = identity.caption()
+    assert "run-123" in caption and "`full` (22 columns)" in caption
+    assert "47,520 records" in caption
+
+
+def test_changed_report_is_refused(manifest):
+    table = manifest.parent / "comparisons" / "model_comparison_table.csv"
+    table.write_text(table.read_text().replace("0.616", "0.999"))
+    with pytest.raises(ValueError, match="checksum"):
+        results.read_table("model_comparison", manifest)
+
+
+def test_model_comparison_view_sorts_best_first(manifest):
+    view = results.model_comparison_view(
+        results.read_table("model_comparison", manifest)
+    )
+    assert view["Model"].tolist() == ["Random Forest (balanced)", "Majority baseline"]
+
+
+def test_per_condition_view_has_every_condition_and_metric(manifest):
+    table = results.read_table("per_condition", manifest)
+    view = results.per_condition_view(table, "random_forest_balanced", "full")
+    assert len(view) == 9
+    assert view["condition"].astype(str).unique().tolist() == results.CONDITIONS
+    wide = results.per_condition_wide(view)
+    assert list(wide.columns) == ["Precision", "Recall", "F1"]
+    assert wide.loc["functional needs repair", "Recall"] == "0.500 ± 0.010"
+
+
+def test_per_condition_view_stops_on_missing_setup(manifest):
+    table = results.read_table("per_condition", manifest)
+    with pytest.raises(ValueError, match="No per-condition scores"):
+        results.per_condition_view(table, "logistic_regression", "base")

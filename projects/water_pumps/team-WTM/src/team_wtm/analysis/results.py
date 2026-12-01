@@ -1,0 +1,138 @@
+"""Verified result tables for the dashboard results pages (Issue #27, PM-3).
+
+Every table is read through the selected model's manifest with
+``artifacts.verified_report``, so a page can only show results whose
+checksums match the approved run. Nothing here fits a model, reads the
+training CSVs or touches the labelled holdout records; the functions only
+reshape saved aggregate reports for display.
+"""
+
+from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
+
+import pandas as pd
+
+from team_wtm.artifacts import read_json, verified_report
+from team_wtm.config import SETTINGS
+
+MANIFEST = SETTINGS.report_dir / "final_model.json"
+
+CONDITIONS = ["functional", "functional needs repair", "non functional"]
+METRICS = ["precision", "recall", "f1"]
+
+MODEL_LABELS = {
+    "majority_baseline": "Majority baseline",
+    "logistic_regression": "Logistic Regression",
+    "logistic_regression_balanced": "Logistic Regression (balanced)",
+    "random_forest": "Random Forest",
+    "random_forest_balanced": "Random Forest (balanced)",
+}
+
+
+@dataclass(frozen=True)
+class ModelIdentity:
+    """What every chart caption names: the run, model and column set."""
+
+    run_id: str
+    model: str
+    features: str
+    feature_count: int
+    development_records: int
+    holdout_records: int
+    folds: int
+
+    @property
+    def model_label(self):
+        return MODEL_LABELS.get(self.model, self.model)
+
+    def caption(self, split="5-fold development cross-validation"):
+        return (
+            f"Model run {self.run_id} · {self.model_label} · "
+            f"column set `{self.features}` ({self.feature_count} columns) · "
+            f"{split} on {self.development_records:,} records"
+        )
+
+
+def read_table(name, manifest=MANIFEST):
+    """One linked CSV report, after its checksum is verified."""
+    return pd.read_csv(BytesIO(verified_report(manifest, name)))
+
+
+def read_report(name, manifest=MANIFEST):
+    """One linked JSON report, after its checksum is verified."""
+    import json
+
+    return json.loads(verified_report(manifest, name).decode("utf-8"))
+
+
+def model_identity(manifest=MANIFEST):
+    """Identify the selected model from its manifest and verified holdout report."""
+    data = read_json(manifest)
+    settings = data["settings"]
+    holdout = read_report("holdout", manifest)["scores"]
+    comparison = read_table("model_comparison", manifest)
+    return ModelIdentity(
+        run_id=data["run_id"],
+        model=settings["model"],
+        features=settings["features"],
+        feature_count=len(settings["feature_columns"]),
+        development_records=int(holdout["fit_rows"]),
+        holdout_records=int(holdout["holdout_rows"]),
+        folds=int(comparison["folds"].max()),
+    )
+
+
+def model_comparison_view(table):
+    """Readable model comparison: one row per model, best macro F1 first."""
+    view = pd.DataFrame(
+        {
+            "Model": table["model"].map(MODEL_LABELS).fillna(table["model"]),
+            "Columns": table["features"],
+            "Macro F1": table["macro_f1_mean"],
+            "Macro F1 std": table["macro_f1_std"],
+            "Accuracy": table["accuracy_mean"],
+            "Repair recall": table["repair_recall_mean"],
+            "Repair precision": table["repair_precision_mean"],
+            "Missed repairs per fold": table["missed_repairs_mean"],
+            "False repair alarms per fold": table["false_repair_alarms_mean"],
+            "Folds": table["folds"],
+        }
+    )
+    return view.sort_values("Macro F1", ascending=False, kind="stable").reset_index(
+        drop=True
+    )
+
+
+def per_condition_view(table, model, features):
+    """Precision, recall and F1 for each pump condition of one setup.
+
+    Returns one row per condition and metric with mean and fold std, in the
+    fixed condition order. Stops if the setup or a condition is missing.
+    """
+    setup = table[table["model"].eq(model) & table["features"].eq(features)]
+    if setup.empty:
+        raise ValueError(f"No per-condition scores for {model!r} with {features!r}.")
+    missing = set(CONDITIONS) - set(setup["condition"])
+    if missing:
+        raise ValueError(f"Missing pump conditions: {sorted(missing)}")
+    view = setup[["condition", "metric", "mean", "std", "folds"]].copy()
+    view["condition"] = pd.Categorical(view["condition"], CONDITIONS, ordered=True)
+    view["metric"] = pd.Categorical(view["metric"], METRICS, ordered=True)
+    return view.sort_values(["condition", "metric"]).reset_index(drop=True)
+
+
+def per_condition_wide(view):
+    """Condition rows, metric columns, as 'mean ± std' text for a table."""
+    text = view.assign(
+        value=[f"{m:.3f} ± {s:.3f}" for m, s in zip(view["mean"], view["std"])]
+    )
+    wide = text.pivot(index="condition", columns="metric", values="value")
+    wide.columns = [c.capitalize() if c != "f1" else "F1" for c in wide.columns]
+    wide.index = wide.index.astype(str).rename("Pump condition")
+    return wide
+
+
+def manifest_path(path=None):
+    """The manifest to display: an explicit path, or the configured one."""
+    return Path(path) if path else MANIFEST
