@@ -61,7 +61,8 @@ def _features(args):
 def _scores(args):
     from team_wtm.evaluation.per_condition import markdown_table, run_per_class_report
 
-    print(markdown_table(run_per_class_report()))
+    table = markdown_table(run_per_class_report())
+    print(table.replace("±", "+/-"))
 
 
 def _export(args):

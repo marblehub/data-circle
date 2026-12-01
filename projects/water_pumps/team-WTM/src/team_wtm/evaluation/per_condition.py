@@ -117,7 +117,7 @@ def run_per_class_report(*, on_progress=None):
         summary.to_csv(OUTPUT_PATH, index=False)
         run.archive([OUTPUT_PATH], SETTINGS.report_dir)
         logger.info(
-            "Per-condition macro F1 %.4f ± %.4f",
+            "Per-condition macro F1 %.4f +/- %.4f",
             summary.attrs["macro_f1"]["mean"],
             summary.attrs["macro_f1"]["std"],
         )
