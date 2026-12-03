@@ -230,6 +230,7 @@ def test_edited_importance_table_is_refused(manifest, tmp_path):
 def test_importance_table_checksum_ignores_windows_line_endings(manifest, tmp_path):
     folder = tmp_path / "importance"
     table_path = write_importance(folder, manifest)
-    table_path.write_bytes(table_path.read_bytes().replace(b"\n", b"\r\n"))
+    lf_only = table_path.read_bytes().replace(b"\r\n", b"\n")
+    table_path.write_bytes(lf_only.replace(b"\n", b"\r\n"))
     table, _ = results.read_importance(manifest, folder)
     assert len(table) == 2
