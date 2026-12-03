@@ -27,11 +27,43 @@ Running `python -m team_wtm.final_model` fits and publishes a new run.
 
 1. **Load the model** (`load_model`). Verifies the approved binary checksum, estimator parameters and ordered columns against its manifest. Warns if pandas, numpy, scikit-learn or
    joblib differ from the versions saved in `final_model.json`.
-2. **Check the records** (`validate_records`). Refuses records that:
+
+2. **Check the records** (`validate_upload_records`). The uploaded file must contain the following 20 columns:
+
+   - `id`
+   - `population`
+   - `construction_year`
+   - `date_recorded`
+   - `longitude`
+   - `latitude`
+   - `gps_height`
+   - `extraction_type_class`
+   - `waterpoint_type_group`
+   - `source_type`
+   - `management_group`
+   - `payment_type`
+   - `scheme_management`
+   - `permit`
+   - `public_meeting`
+   - `water_quality`
+   - `quantity`
+   - `quantity_group`
+   - `region`
+   - `basin`
+
+   The validator refuses records that:
    - are not a pandas DataFrame,
    - are empty,
    - contain the target column `status_group`,
-   - have no `id` column, or missing or duplicate ids.
+   - are missing the required `id` column,
+   - contain missing or duplicate record IDs,
+   - are missing any required upload column,
+   - contain non-numeric values in `population`, `construction_year`, `longitude`, `latitude` or `gps_height`.
+
+   **Missing columns and missing values are treated differently.** All required columns must be present, but missing cell values in other fields are permitted. These values are handled by the shared data-preparation and modelling pipeline where supported. Records are not removed during preparation.
+
+   Numeric values supplied as text are accepted if they can be converted to numbers. Invalid date strings are allowed through validation and are coerced to missing dates during shared data preparation.
+
 3. **Build the features** (`prepare_features`). Cleans the records, adds the
    feature columns, selects the 22 `full` columns and puts them in the order
    the model was trained with. Custom pipelines can use another registered feature option, and
@@ -78,6 +110,31 @@ records = pd.read_csv("data/raw/Test_set_values.csv")
 predictions = predict_records(records, model)   # columns: id, status_group
 ```
 
+## Dashboard upload guidance (Issue #26)
+
+Dashboard uploads must follow the required schema described in the
+validation steps above. The example file
+`data/sample/dashboard_upload_example.csv` contains three fictional records
+and can be used to check the expected CSV format. It was successfully
+processed by `predict_records()` using the saved model, producing one
+prediction per record with the original IDs preserved.
+
+The `quantity` field is required by the current full-feature model and must
+be included in uploaded records. It represents the recorded waterpoint
+quantity condition (for example, `enough` or `dry`). This information must
+be available at prediction time and should reflect the observation being
+used for prediction. The `quantity_group` field is also required.
+
+The validator requires the columns to be present, but does not require every
+cell to contain a value. Missing values are passed to the shared
+preparation and modelling pipeline where supported. If the quantity
+information is not available, the current upload schema still requires
+both `quantity` and `quantity_group` columns; their values may be missing
+where permitted by the pipeline.
+
+The sample CSV is illustrative only and does not contain real waterpoint
+records or verified operational conditions.
+
 ## Completion check (default run)
 
 Without `--records`, the command looks for the test records in `data/raw`
@@ -117,16 +174,20 @@ gives no score; the model's score is in `holdout_result.json`.
 
 ## Automated checks
 
+Run the focused linting and test checks from the `team-WTM` project
+directory:
+
 ```powershell
-.venv\Scripts\python.exe -m ruff check src/team_wtm/modeling/predict.py tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
-.venv\Scripts\python.exe -m ruff format --check src/team_wtm/modeling/predict.py tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
-.venv\Scripts\python.exe -m pytest tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
+uv run ruff check src/team_wtm/data/input_validation.py src/team_wtm/modeling/predict.py tests/unit/test_input_validation.py tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
+
+uv run ruff format --check src/team_wtm/data/input_validation.py src/team_wtm/modeling/predict.py tests/unit/test_input_validation.py tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
+
+uv run pytest tests/unit/test_input_validation.py tests/unit/test_predict.py tests/integration/test_prediction_workflow.py
 ```
 
-`tests/unit/test_predict.py` and `tests/integration/test_prediction_workflow.py` use made-up records (no real data) and checks:
-one prediction per record with ids in order, allowed labels, no fitting
-(a wrapped model fails if `fit` is called), no holdout code in the module,
-every rejected-record case, column order and refusals, reload gives the same
-predictions, version warnings, all three test file names, CSV and JSON
-output, the command line, the completion check (pass and fail) and that
-Streamlit is not imported.
+The validation, unit and integration tests use fictional records only.
+They check upload schema requirements, missing and duplicate IDs,
+missing columns, unsuitable numeric values, permitted missing values,
+invalid dates, prediction order and labels, model reload consistency,
+CLI outputs, completion checks, and that prediction does not fit the model
+or import Streamlit.
