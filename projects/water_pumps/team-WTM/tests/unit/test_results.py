@@ -48,6 +48,7 @@ def manifest(tmp_path):
         json.dumps(
             {
                 "run_id": "run-123",
+                "model_sha256": "abc123",
                 "settings": {
                     "model": "random_forest_balanced",
                     "features": "full",
@@ -160,17 +161,11 @@ def test_region_transfer_long_has_seen_and_unseen_rows():
     assert long["region"].cat.categories.tolist() == ["B", "A"]  # low recall first
 
 
-def write_importance(folder, run_id="run-123"):
+def write_importance(folder, manifest, run_id=None):
+    """Write an importance report in the format run_importance writes."""
+    settings = json.loads(manifest.read_text(encoding="utf-8"))
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "pm3_importance_summary.json").write_text(
-        json.dumps(
-            {
-                "selected_model_run": run_id,
-                "model": "random_forest_balanced",
-                "features": "full",
-            }
-        )
-    )
+    table_path = folder / "pm3_importance_table.csv"
     pd.DataFrame(
         {
             "group": ["age", "location"],
@@ -180,12 +175,25 @@ def write_importance(folder, run_id="run-123"):
             "repair_recall_drop_mean": [0.07, 0.43],
             "repair_recall_drop_std": [0.01, 0.02],
         }
-    ).to_csv(folder / "pm3_importance_table.csv", index=False)
+    ).to_csv(table_path, index=False)
+    (folder / "pm3_importance_summary.json").write_text(
+        json.dumps(
+            {
+                "selected_model_run": run_id or settings["run_id"],
+                "model": settings["settings"]["model"],
+                "features": settings["settings"]["features"],
+                "model_sha256": settings["model_sha256"],
+                "table": report_ref(table_path, relative_to=folder),
+            }
+        ),
+        encoding="utf-8",
+    )
+    return table_path
 
 
 def test_importance_for_the_selected_run_is_shown_largest_first(manifest, tmp_path):
     folder = tmp_path / "importance"
-    write_importance(folder)
+    write_importance(folder, manifest)
     table, _ = results.read_importance(manifest, folder)
     view = results.importance_view(table)
     assert view["Column group"].tolist()[0].startswith("Location")
@@ -193,7 +201,7 @@ def test_importance_for_the_selected_run_is_shown_largest_first(manifest, tmp_pa
 
 def test_importance_for_another_run_is_refused(manifest, tmp_path):
     folder = tmp_path / "importance"
-    write_importance(folder, run_id="old-run")
+    write_importance(folder, manifest, run_id="old-run")
     with pytest.raises(ValueError, match="does not match the selected model"):
         results.read_importance(manifest, folder)
 
@@ -208,3 +216,20 @@ def test_hypotheses_cover_h1_to_h6_with_status_and_open_questions():
     }
     assert view["Still open"].str.len().gt(0).all()
     assert not view["Evidence"].str.contains("cause", case=False).any()
+
+
+def test_edited_importance_table_is_refused(manifest, tmp_path):
+    folder = tmp_path / "importance"
+    table_path = write_importance(folder, manifest)
+    edited = table_path.read_text(encoding="utf-8").replace("0.15", "0.99")
+    table_path.write_text(edited, encoding="utf-8")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        results.read_importance(manifest, folder)
+
+
+def test_importance_table_checksum_ignores_windows_line_endings(manifest, tmp_path):
+    folder = tmp_path / "importance"
+    table_path = write_importance(folder, manifest)
+    table_path.write_bytes(table_path.read_bytes().replace(b"\n", b"\r\n"))
+    table, _ = results.read_importance(manifest, folder)
+    assert len(table) == 2

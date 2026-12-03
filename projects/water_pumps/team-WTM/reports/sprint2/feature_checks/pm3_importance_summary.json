@@ -3,6 +3,11 @@
   "selected_model_run": "sprint2-rf-419c9f7abddd",
   "model": "random_forest_balanced",
   "features": "full",
+  "model_sha256": "419c9f7abdddd5fe5fb55313ebc8054bd038332078c48eda99ec26779f506f8f",
+  "table": {
+    "file": "pm3_importance_table.csv",
+    "sha256": "5e0f56ff6d09d6df752a9542a67fe66c625e49eff0d87b2ad140cd4d78488095"
+  },
   "method": "Grouped permutation importance: for each shared development fold, the setup is fitted on the fitting records only; on that fold's validation records all columns of one group are shuffled together with one row order, and the drop in macro F1 and repair recall is recorded.",
   "repeats_per_group_and_fold": 5,
   "random_seed": 42,

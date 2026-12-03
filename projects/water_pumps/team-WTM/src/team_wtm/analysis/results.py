@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from team_wtm.artifacts import read_json, verified_report
+from team_wtm.artifacts import read_json, text_digest, verified_report
 from team_wtm.config import SETTINGS
 
 MANIFEST = SETTINGS.report_dir / "final_model.json"
@@ -266,24 +266,28 @@ GROUP_LABELS = {
 def read_importance(manifest=MANIFEST, folder=IMPORTANCE_DIR):
     """Importance table and description, only if they explain the selected model.
 
-    The importance report records the model run, model and column set it was
-    computed for. If any of these differs from the manifest, it is refused.
+    The description records the model run, model, column set and model checksum
+    it was computed for, plus a checksum of the importance table. If any of these
+    does not match, the report is refused.
     """
-    import json
-
-    description = json.loads((folder / "pm3_importance_summary.json").read_text())
+    description = read_json(folder / "pm3_importance_summary.json")
     settings = read_json(manifest)
     expected = {
         "selected_model_run": settings["run_id"],
         "model": settings["settings"]["model"],
         "features": settings["settings"]["features"],
+        "model_sha256": settings["model_sha256"],
     }
     found = {key: description.get(key) for key in expected}
     if found != expected:
         raise ValueError(
             f"Importance report does not match the selected model: {found} != {expected}"
         )
-    table = pd.read_csv(folder / "pm3_importance_table.csv")
+    entry = description.get("table") or {}
+    table_path = folder / entry.get("file", "pm3_importance_table.csv")
+    if text_digest(table_path.read_bytes()) != entry.get("sha256"):
+        raise ValueError(f"Importance table checksum mismatch for {table_path.name}")
+    table = pd.read_csv(table_path)
     return table, description
 
 

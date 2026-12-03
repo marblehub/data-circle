@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupKFold
 
+from team_wtm.artifacts import report_ref
 from team_wtm.config import SETTINGS
 from team_wtm.data.preparation import load_training_data as load_training
 from team_wtm.data.preparation import prepare_features as add_model_columns
@@ -427,12 +428,15 @@ def run_importance(training, plan, *, on_progress=logger.info):
     folder.mkdir(parents=True, exist_ok=True)
     rows.to_csv(folder / "pm3_importance_fold_scores.csv", index=False)
     summary.to_csv(folder / "pm3_importance_table.csv", index=False)
-    manifest = json.loads((REPORT_DIR / "final_model.json").read_text())
+    manifest = json.loads((REPORT_DIR / "final_model.json").read_text(encoding="utf-8"))
+    table_path = folder / "pm3_importance_table.csv"
     description = {
         "scope": "Development folds only; the labelled holdout is not used.",
         "selected_model_run": manifest["run_id"],
         "model": MODEL_NAME,
         "features": FINAL_OPTION,
+        "model_sha256": manifest["model_sha256"],
+        "table": report_ref(table_path, relative_to=folder),
         "method": (
             "Grouped permutation importance: for each shared development fold, the "
             "setup is fitted on the fitting records only; on that fold's validation "
@@ -457,7 +461,7 @@ def run_importance(training, plan, *, on_progress=logger.info):
         ],
     }
     (folder / "pm3_importance_summary.json").write_text(
-        json.dumps(description, indent=2) + "\n"
+        json.dumps(description, indent=2) + "\n", encoding="utf-8"
     )
     on_progress(summary.round(4).to_string(index=False))
     return summary
