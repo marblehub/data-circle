@@ -52,7 +52,7 @@ def _features(args):
         return
     if isinstance(result, dict):
         print(result["age"].round(3).to_string(index=False))
-    elif args.experiment == "regions":
+    elif args.experiment in ("regions", "importance"):
         print(result.round(3).to_string(index=False))
     else:
         print_comparison(result, SETTINGS.report_dir / "feature_checks")
@@ -132,7 +132,8 @@ def main(argv=None):
         "features", help="Evaluate column groups and transfer to new regions"
     )
     features.add_argument(
-        "experiment", choices=("ladder", "h6", "groups", "regions", "charts")
+        "experiment",
+        choices=("ladder", "h6", "groups", "regions", "importance", "charts"),
     )
     export = commands.add_parser(
         "export-cleaned", help="Save a cleaned Parquet snapshot and provenance"
