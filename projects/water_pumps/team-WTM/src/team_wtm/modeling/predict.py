@@ -28,6 +28,7 @@ import pandas as pd
 from team_wtm.artifacts import read_json, sha256_file, versions, write_json
 from team_wtm.config import SETTINGS
 from team_wtm.data.cleaning import RAW_DATA_DIR
+from team_wtm.data.input_validation import validate_upload_records
 from team_wtm.data.preparation import prepare_features as add_model_columns
 from team_wtm.evaluation.splits import TARGET_CLASSES
 from team_wtm.modeling.estimators import MODELS
@@ -267,7 +268,7 @@ def predict_records(records, model):
 
     Only model.predict is called; the model is never fitted here.
     """
-    validate_records(records)
+    validate_upload_records(records)
     columns = list(model.feature_names_in_)
     features = prepare_features(records, columns, _feature_option(columns))
     labels = model.predict(features)

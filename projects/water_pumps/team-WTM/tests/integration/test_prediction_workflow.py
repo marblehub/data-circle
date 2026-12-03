@@ -143,6 +143,8 @@ def test_completion_check_fails_when_ids_differ(
     )
 
     monkeypatch.setattr(pr, "find_records_path", lambda: records_path)
+    monkeypatch.setattr(pr, "SUBMISSION_PATH", submission_path)
+
     monkeypatch.setattr(
         pr,
         "run_completion_check",
