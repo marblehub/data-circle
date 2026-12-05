@@ -1,24 +1,30 @@
 # Sprint 2 presentation and speaking plan
 
 Team WTM | Issue #14, task 26 | Draft for PM-1 review, 28 November 2026.
+Updated 5 December 2026 after presentation review.
 
 Editable deck: [wtm_sprint2.pptx](wtm_sprint2.pptx). Six slides; planned total
 **300 seconds (five minutes)**. These are allocated times, not a recorded rehearsal.
 Speaker notes are also embedded in the PowerPoint. Rehearse once and record the
 actual duration before marking the five-minute acceptance criterion complete.
 
+Slide 2 shows macro F1, accuracy and repair recall from the same five development
+folds. The baseline uses no input columns; the four trained candidates use the
+same 13 base columns. Arial, larger text, bold numeric values and orange accents
+are used throughout the deck.
+
 | Slide | Topic | Planned time |
 | --- | --- | ---: |
-| 1 | Sprint 2: a model, a fair comparison and checked delivery | 40 seconds |
-| 2 | A useful model must beat the majority baseline | 50 seconds |
-| 3 | Added columns help, especially location | 45 seconds |
-| 4 | The selected model still misses many repairs | 65 seconds |
-| 5 | Two limits must be visible in the dashboard | 55 seconds |
-| 6 | Sprint 3: explain the result and make it usable | 45 seconds |
+| 1 | Sprint 2: model results and checked delivery | 40 seconds |
+| 2 | Accuracy alone can hide missed repairs | 50 seconds |
+| 3 | Location adds the largest score gain | 45 seconds |
+| 4 | Repair detection remains the weak point | 65 seconds |
+| 5 | New regions and quantity limit its use | 55 seconds |
+| 6 | Sprint 3: build and verify the dashboard | 45 seconds |
 
 ## Speaker notes
 
-### Slide 1: Sprint 2: a model, a fair comparison and checked delivery
+### Slide 1: Sprint 2: model results and checked delivery
 
 Planned time: 40 seconds.
 
@@ -26,15 +32,15 @@ Our goal is to classify the pump condition recorded in the survey: functional, f
 
 Sources: evaluation_plan.md; final_model.json; final/prediction_check.json.
 
-### Slide 2: A useful model must beat the majority baseline
+### Slide 2: Accuracy alone can hide missed repairs
 
 Planned time: 50 seconds.
 
-The baseline always predicts functional. Its accuracy is about 54 percent, but it finds no repairs, so accuracy alone would give a misleading impression. We use macro F1 to give all three conditions equal weight. Logistic Regression and Random Forest both improve on the baseline. Random Forest performs best in this initial comparison. Balanced class weights improve repair detection, with more false repair alarms as the cost. Matching records stay in the same split, and learned preprocessing is fitted only on each fold's fitting records. The reserved holdout was kept out of these choices.
+The baseline always predicts functional. Its accuracy is 54.3 percent, but it finds no repairs, so accuracy alone would give a misleading impression. We use macro F1 to give all three conditions equal weight. Logistic Regression and Random Forest both improve on the baseline. Random Forest performs best in this initial comparison. Balanced class weights improve repair detection, with more false repair alarms as the cost. Matching records stay in the same split, and learned preprocessing is fitted only on each fold's fitting records. The reserved holdout was kept out of these choices.
 
 Sources: comparisons/model_comparison_table.csv; evaluation_plan.md.
 
-### Slide 3: Added columns help, especially location
+### Slide 3: Location adds the largest score gain
 
 Planned time: 45 seconds.
 
@@ -42,7 +48,7 @@ We then added column groups to the same balanced Random Forest. Macro F1 rises f
 
 Sources: feature_checks/pm3_ladder_comparison_table.csv; comparisons/quantity_comparison_table.csv.
 
-### Slide 4: The selected model still misses many repairs
+### Slide 4: Repair detection remains the weak point
 
 Planned time: 65 seconds.
 
@@ -50,7 +56,7 @@ We selected balanced Random Forest with the full columns because it finds more a
 
 Sources: final/holdout_result.json; comparisons/quantity_comparison_table.csv.
 
-### Slide 5: Two limits must be visible in the dashboard
+### Slide 5: New regions and quantity limit its use
 
 Planned time: 55 seconds.
 
@@ -58,7 +64,7 @@ The strongest warning is regional transfer. When validation regions are complete
 
 Sources: feature_checks/pm3_region_comparison_table.csv; final/prediction_check.json.
 
-### Slide 6: Sprint 3: explain the result and make it usable
+### Slide 6: Sprint 3: build and verify the dashboard
 
 Planned time: 45 seconds.
 

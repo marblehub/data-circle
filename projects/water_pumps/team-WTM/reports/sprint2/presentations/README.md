@@ -13,6 +13,11 @@ The allocated slide times total five minutes. The 586 spoken words take about
 deck in PowerPoint or compatible software, check layout and rehearse it before
 marking the timing criterion complete. No actual delivery time has been recorded.
 
+The deck uses Arial with larger slide text, bold numeric values and stronger
+orange accents. Slide 2 includes accuracy alongside macro F1 and repair recall
+for every candidate, including the baseline's 54.3% accuracy and 0% repair recall.
+These are development-fold results from the existing comparison table.
+
 All slide figures come from the existing Sprint 2 aggregate reports. The deck
 does not add a training run, rescore the holdout, or claim accuracy for supplied
 records without known targets. The speaker notes identify the supporting reports.
