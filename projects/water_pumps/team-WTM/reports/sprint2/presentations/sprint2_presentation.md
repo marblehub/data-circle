@@ -1,76 +1,77 @@
 # Sprint 2 presentation and speaking plan
 
-Team WTM | Issue #14, task 26 | Draft for PM-1 review, 28 November 2026.
-Updated 5 December 2026 after presentation review.
+Team WTM | Issue #14, task 26 | Prepared 28 November 2026.
+Redesigned 5 December 2026 for a clearer story, writing and visual explanation.
 
-Editable deck: [wtm_sprint2.pptx](wtm_sprint2.pptx). Six slides; planned total
-**300 seconds (five minutes)**. These are allocated times, not a recorded rehearsal.
-Speaker notes are also embedded in the PowerPoint. Rehearse once and record the
-actual duration before marking the five-minute acceptance criterion complete.
+Files: [editable PowerPoint](wtm_sprint2.pptx) and [PDF review copy](wtm_sprint2.pdf).
+Six slides; **300 seconds of planned speaking time**. Actual rehearsal and delivery
+times have not been recorded. The notes below are also embedded in the PowerPoint.
 
-Slide 2 shows macro F1, accuracy and repair recall from the same five development
-folds. The baseline uses no input columns; the four trained candidates use the
-same 13 base columns. Arial, larger text, bold numeric values and orange accents
-are used throughout the deck.
+## Narrative
 
-| Slide | Topic | Planned time |
+The story moves from the small repair class to a fair model comparison, the
+selected setup, its measured errors, the limits on its use, and the dashboard
+handoff. Each slide makes one main claim. The notes carry the detail and
+transitions so the slides can stay concise.
+
+| Slide | Main claim | Planned time |
 | --- | --- | ---: |
-| 1 | Sprint 2: model results and checked delivery | 40 seconds |
-| 2 | Accuracy alone can hide missed repairs | 50 seconds |
-| 3 | Location adds the largest score gain | 45 seconds |
-| 4 | Repair detection remains the weak point | 65 seconds |
-| 5 | New regions and quantity limit its use | 55 seconds |
-| 6 | Sprint 3: build and verify the dashboard | 45 seconds |
+| 1 | Repair cases are the hardest to find | 35 seconds |
+| 2 | Accuracy alone hides missed repairs | 50 seconds |
+| 3 | Added columns lift macro F1 to 0.683 | 50 seconds |
+| 4 | 415 repairs found. 448 missed. | 60 seconds |
+| 5 | The score falls when a region is new | 60 seconds |
+| 6 | Put results and predictions in one app | 45 seconds |
 
 ## Speaker notes
 
-### Slide 1: Sprint 2: model results and checked delivery
+### Slide 1: Repair cases are the hardest to find
 
-Planned time: 40 seconds.
+Planned time: 35 seconds.
 
-Our goal is to classify the pump condition recorded in the survey: functional, functional needs repair, or non functional. We have 59,400 labelled records for development and final fitting, and 14,850 separate records for predictions. Those separate records have no known answers. Sprint 2 delivered shared preparation, fair model comparisons, regional checks and a saved pipeline with checked predictions. The key distinction is that we are classifying recorded condition. We are not forecasting when a pump will fail or proving which visits should happen first.
+Most records are either functional or non functional. The smaller class is functional needs repair: 4,317 of 59,400 records, about 7.3 percent. Our task was to distinguish these three recorded conditions. We used 47,520 records for development and kept 11,880 for a final check. That separation lets us compare models before evaluating the selected setup. We judged the models by all three conditions and by how many repair cases they could find.
 
-Sources: evaluation_plan.md; final_model.json; final/prediction_check.json.
+Sources: baseline/baseline_summary.json; final/holdout_result.json; evaluation_plan.md.
 
-### Slide 2: Accuracy alone can hide missed repairs
+### Slide 2: Accuracy alone hides missed repairs
 
 Planned time: 50 seconds.
 
-The baseline always predicts functional. Its accuracy is 54.3 percent, but it finds no repairs, so accuracy alone would give a misleading impression. We use macro F1 to give all three conditions equal weight. Logistic Regression and Random Forest both improve on the baseline. Random Forest performs best in this initial comparison. Balanced class weights improve repair detection, with more false repair alarms as the cost. Matching records stay in the same split, and learned preprocessing is fitted only on each fold's fitting records. The reserved holdout was kept out of these choices.
+The majority baseline predicts functional for every record. It gets 54.3 percent right, but finds none of the actual repair cases. This comparison therefore shows accuracy alongside macro F1 and repair recall. Macro F1 gives each condition equal weight. On the same base columns, Random Forest performs better than Logistic Regression. Balanced weights raise Random Forest's repair recall from 21.9 to 51.0 percent, while accuracy falls from 75.6 to 71.0 percent. Finding more repairs comes with more false alarms. Next, we kept the model type fixed and tested added column groups.
 
 Sources: comparisons/model_comparison_table.csv; evaluation_plan.md.
 
-### Slide 3: Location adds the largest score gain
+### Slide 3: Added columns lift macro F1 to 0.683
 
-Planned time: 45 seconds.
+Planned time: 50 seconds.
 
-We then added column groups to the same balanced Random Forest. Macro F1 rises from 0.616 with the base columns to 0.631 with age, 0.638 with missing-value indicators, and 0.683 with location included. Location gives the largest increase in this sequence. The missing-indicator increase is small relative to variation between folds, so we should not overstate it. Removing quantity and quantity group together lowers the score to 0.658. The combined columns also outperform quantity or waterpoint type alone. These are predictive associations, not explanations of why pumps fail.
+Age, missing-value indicators and location lift macro F1 from 0.616 to 0.683 with the full 22 columns. Location gives the largest increase in this sequence. The small missing-indicator gain is uncertain relative to fold variation. On full columns, balanced and plain Random Forest score 0.683 and 0.678. Those results are close relative to their variation; the error tradeoff drives our choice. Balanced weights find about 108 more actual repairs per validation fold, with about 310 more false alarms. We selected that setup, then checked it on the reserved records.
 
 Sources: feature_checks/pm3_ladder_comparison_table.csv; comparisons/quantity_comparison_table.csv.
 
-### Slide 4: Repair detection remains the weak point
+### Slide 4: 415 repairs found. 448 missed.
 
-Planned time: 65 seconds.
+Planned time: 60 seconds.
 
-We selected balanced Random Forest with the full columns because it finds more actual repairs than plain Random Forest. The two macro F1 scores are close relative to fold variation; the tradeoff, rather than a proven significant difference, drives the choice. Balanced weights find about 108 more repairs per validation fold but raise about 310 more false alarms. On the reserved 11,880 records, macro F1 is 0.682 and accuracy is 78 percent. The model finds 415 of 863 repairs, misses 448 and raises 677 false repair alarms. Functional and non functional pumps have F1 around 0.8; repair F1 is only 0.425. The costs of those errors still need agreement.
+On the reserved records, macro F1 is 0.682 and accuracy is 78 percent. The two bars show what those headline scores leave unclear. Among 863 actual repair cases, the model finds 415 and misses 448. That is 48.1 percent recall. Looking from the prediction side, it calls 1,092 records needs repair. Of those, 415 are correct and 677 are false alarms: 38 percent precision. Functional and non functional pumps have F1 around 0.8; repair F1 is 0.425. These measured errors help the team weigh missed repairs against unnecessary checks. Geographic transfer needs a separate test.
 
-Sources: final/holdout_result.json; comparisons/quantity_comparison_table.csv.
+Sources: final/holdout_result.json.
 
-### Slide 5: New regions and quantity limit its use
+### Slide 5: The score falls when a region is new
 
-Planned time: 55 seconds.
+Planned time: 60 seconds.
 
-The strongest warning is regional transfer. When validation regions are completely excluded from fitting, macro F1 falls from 0.683 to 0.489, and mean fold repair recall falls to 3.6 percent. We should not promise reliable repair detection in a new region. Quantity is a second limit. It is present in the supplied prediction records, but we have not confirmed it is available before future inspection visits. Separately, all 14,850 supplied predictions passed six delivery checks. That verifies their format and model consistency, not their accuracy. Age missingness and small regional groups also limit interpretation.
+When entire validation regions are excluded from fitting, macro F1 falls from 0.683 to 0.489. Mean fold repair recall falls from 48.9 to 3.6 percent. These results do not support reliable repair detection in a new region. Quantity is another boundary. It is included in the supplied test file, but availability before future visits is unconfirmed. The quantity-free alternative scored 0.658 in development only; it is not the saved approved pipeline. Unknown age is also concentrated in a few regions, and small regional groups are uncertain. These are survey-condition results, not forecasts of future failures. The application needs to make those limits visible.
 
-Sources: feature_checks/pm3_region_comparison_table.csv; final/prediction_check.json.
+Sources: feature_checks/pm3_region_comparison_table.csv; comparisons/quantity_comparison_table.csv; feature_checks/pm3_feature_location_checks.md.
 
-### Slide 6: Sprint 3: build and verify the dashboard
+### Slide 6: Put results and predictions in one app
 
 Planned time: 45 seconds.
 
-Sprint 3 should start by agreeing whether the dashboard explains saved results, predicts uploaded records, or supports decisions before visits. That choice determines required inputs, especially quantity. We can then build result and regional views from verified reports and use the saved prediction API for uploaded records. Show the model identity and limits alongside the scores. Keep new feature engineering and tuning separate from the approved Sprint 2 result. To close Sprint 2, PM-1 needs to review the summary, rehearse this presentation and resolve the milestone status of the open refactor PR. The presentation has planned timings, not a recorded rehearsal.
+After the final labelled check, the pipeline was fitted on all 59,400 labelled records. It delivered 14,850 supplied-test predictions and passed six delivery checks, including matching IDs and identical predictions after reload. Those checks establish format and consistency; the test targets are unknown. Sprint 3 can build on this work: show verified results and regional limits, validate uploaded records, and call the saved pipeline. Bring these parts into one application with the model identity and required inputs visible. Our next deliverable is a working dashboard whose results we can explain.
 
-Sources: sprint2_summary.md; closeout_and_sprint3_handoff.md; src/team_wtm/README.md.
+Sources: final/prediction_check.json; final_model.json; closeout_and_sprint3_handoff.md.
 
 ## Rehearsal record
 

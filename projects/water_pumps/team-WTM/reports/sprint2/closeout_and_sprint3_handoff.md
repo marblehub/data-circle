@@ -13,8 +13,8 @@ The live issue has tasks 01-04 and 24 checked. Only the following are unchecked:
 | 25: combine the sprint findings | [Sprint 2 summary](sprint2_summary.md) | Review and accept the summary, including repair errors, regional limits and the quantity assumption. Publish it and link it from the issue. |
 | 26: prepare a five-minute presentation | [Editable six-slide deck](presentations/wtm_sprint2.pptx) and [speaker notes](presentations/sprint2_presentation.md) | Open the deck, check its appearance, rehearse it, record the actual time and trim it if needed. Publish it and link it from the issue. |
 
-The deck allocates 300 seconds across six slides and has 586 spoken words,
-about 4.5 minutes at 130 words per minute before pauses. This estimate is not a
+The deck allocates 300 seconds across six slides and has 566 spoken words,
+about 4.4 minutes at 130 words per minute before pauses. This estimate is not a
 timed rehearsal. Preparing the deck does not establish that it has been presented.
 Task 26 asks for preparation; record delivery separately if the team presents it.
 
