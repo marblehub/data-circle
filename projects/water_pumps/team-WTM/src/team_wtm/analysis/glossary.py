@@ -232,8 +232,10 @@ def glossary_terms(manifest=results.MANIFEST):
         {
             "term": "Association vs cause",
             "category": EXPLAINING,
-            "meaning": "Two things appearing together (association) does not mean "
-            "one makes the other happen (cause).",
+            "meaning": "Association: two things appear together. Correlation is one "
+            "number for this between two numeric columns; most of our columns are "
+            "categories, so we say association. Neither shows that one thing "
+            "causes the other.",
             "example": "Location is linked to pump condition; it does not show why "
             "pumps fail.",
         },

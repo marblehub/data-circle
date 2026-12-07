@@ -234,3 +234,33 @@ def test_importance_table_checksum_ignores_windows_line_endings(manifest, tmp_pa
     table_path.write_bytes(lf_only.replace(b"\n", b"\r\n"))
     table, _ = results.read_importance(manifest, folder)
     assert len(table) == 2
+
+
+def test_ladder_view_orders_steps_and_computes_gains():
+    table = pd.DataFrame(
+        {
+            "features": ["full", "base", "base_age_missing", "base_age"],
+            "macro_f1_mean": [0.68, 0.61, 0.64, 0.63],
+            "macro_f1_std": [0.01] * 4,
+            "repair_recall_mean": [0.49, 0.51, 0.53, 0.52],
+            "repair_precision_mean": [0.38, 0.25, 0.28, 0.26],
+            "false_repair_alarms_mean": [545, 1048, 949, 1014],
+        }
+    )
+    view = results.ladder_view(table)
+    assert view["Step"].tolist()[0] == "13 base columns"
+    assert view["Gain"].round(2).tolist()[1:] == [0.02, 0.01, 0.04]
+
+
+def test_single_columns_report_matches_the_verified_ladder():
+    view = results.read_single_columns()
+    assert view["Columns"].tolist()[-1] == "All 22 columns"
+    assert view["Macro F1"].is_monotonic_increasing
+
+
+def test_column_set_scores_cover_all_sets_for_the_final_model():
+    view = results.column_set_scores()
+    assert view["features"].tolist() == [key for key, _, _ in results.COLUMN_SETS]
+    full = view.set_index("features").loc["full"]
+    assert full["n_columns"] == 22
+    assert view["macro_f1_mean"].max() == full["macro_f1_mean"]

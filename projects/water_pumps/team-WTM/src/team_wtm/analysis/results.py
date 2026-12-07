@@ -412,3 +412,157 @@ def hypotheses_view():
             "sources": "Sources",
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Dataset overview (descriptive counts, not model results)
+# ---------------------------------------------------------------------------
+
+OVERVIEW_DIR = SETTINGS.report_dir.parent / "sprint3"
+
+
+def read_overview(folder=OVERVIEW_DIR):
+    """Region and group counts, only if their checksums match the summary."""
+    summary = read_json(folder / "pm3_overview_summary.json")
+    tables = {}
+    for name in ("regions", "groups"):
+        entry = summary.get(name) or {}
+        path = folder / entry.get("file", f"pm3_overview_{name}.csv")
+        if text_digest(path.read_bytes()) != entry.get("sha256"):
+            raise ValueError(f"Overview table checksum mismatch for {path.name}")
+        tables[name] = pd.read_csv(path)
+    return tables["regions"], tables["groups"], summary
+
+
+# ---------------------------------------------------------------------------
+# Which columns make the model better? (development folds)
+# ---------------------------------------------------------------------------
+
+LADDER_STEPS = [
+    ("base", "13 base columns", "start"),
+    ("base_age", "+ pump age", "2 columns"),
+    ("base_age_missing", "+ missing-value flags", "3 columns"),
+    ("full", "+ location", "4 columns"),
+]
+SINGLE_LABELS = {
+    "single_waterpoint_type": "Waterpoint type only",
+    "single_quantity": "Water quantity only",
+    "full": "All 22 columns",
+}
+H6_FILE = SETTINGS.report_dir / "feature_checks" / "pm3_h6_comparison_table.csv"
+
+
+def ladder_view(table):
+    """The column ladder in order, with the gain of each step."""
+    rows = table.set_index("features")
+    missing = [key for key, _, _ in LADDER_STEPS if key not in rows.index]
+    if missing:
+        raise ValueError(f"Ladder report is missing steps: {missing}")
+    view = pd.DataFrame(
+        {
+            "Step": [label for _, label, _ in LADDER_STEPS],
+            "Added": [added for _, _, added in LADDER_STEPS],
+            "Macro F1": [rows.loc[k, "macro_f1_mean"] for k, _, _ in LADDER_STEPS],
+            "Macro F1 std": [rows.loc[k, "macro_f1_std"] for k, _, _ in LADDER_STEPS],
+            "Repair recall": [
+                rows.loc[k, "repair_recall_mean"] for k, _, _ in LADDER_STEPS
+            ],
+            "Repair precision": [
+                rows.loc[k, "repair_precision_mean"] for k, _, _ in LADDER_STEPS
+            ],
+            "False repair alarms per fold": [
+                rows.loc[k, "false_repair_alarms_mean"] for k, _, _ in LADDER_STEPS
+            ],
+        }
+    )
+    # Gains from the rounded means, as written in the Sprint 2 docs.
+    view["Gain"] = view["Macro F1"].round(3).diff()
+    return view
+
+
+def _read_h6(manifest=MANIFEST, path=H6_FILE):
+    """The H6 table, accepted only if its 'full' row matches the verified ladder.
+
+    This report has no manifest checksum, so the match with the verified
+    ladder report is the safety check.
+    """
+    table = pd.read_csv(path)
+    ladder = read_table("feature_groups", manifest).set_index("features")
+    full = table.set_index("features").loc["full"]
+    for column in ("macro_f1_mean", "repair_recall_mean", "accuracy_mean"):
+        if abs(full[column] - ladder.loc["full", column]) > 1e-12:
+            raise ValueError("H6 report does not match the verified ladder report.")
+    return table
+
+
+def read_single_columns(manifest=MANIFEST, path=H6_FILE):
+    """One column alone vs all columns (H6)."""
+    table = _read_h6(manifest, path)
+    view = table[table["features"].isin(SINGLE_LABELS)].copy()
+    view["Columns"] = view["features"].map(SINGLE_LABELS)
+    order = list(SINGLE_LABELS.values())
+    view["Columns"] = pd.Categorical(view["Columns"], order, ordered=True)
+    return view.sort_values("Columns")[
+        ["Columns", "macro_f1_mean", "macro_f1_std", "repair_recall_mean"]
+    ].rename(
+        columns={
+            "macro_f1_mean": "Macro F1",
+            "macro_f1_std": "Macro F1 std",
+            "repair_recall_mean": "Repair recall",
+        }
+    )
+
+
+# Column sets the dashboard can switch between: key, label, what is in it.
+COLUMN_SETS = [
+    ("full", "All 22 columns (final model)", "Everything the final model uses."),
+    (
+        "full_no_quantity",
+        "All except water quantity",
+        "The final columns without the two water-quantity columns.",
+    ),
+    (
+        "base_age_missing",
+        "Base + age + missing-value flags",
+        "13 base columns, pump age, and flags for missing or unusable values.",
+    ),
+    ("base_age", "Base + pump age", "13 base columns plus pump age."),
+    (
+        "base",
+        "13 base columns",
+        (
+            "Pump technology, water source and quality, quantity, management, "
+            "payment, permit, public meetings, population and elevation."
+        ),
+    ),
+    ("single_quantity", "Water quantity only", "Only the two quantity columns."),
+    ("single_waterpoint_type", "Waterpoint type only", "Only the waterpoint type."),
+]
+
+
+def column_set_scores(manifest=MANIFEST):
+    """Development-fold scores of the final model type for every column set.
+
+    Combines the verified ladder and quantity reports with the cross-checked
+    H6 report. All rows use the same model, folds and seed; only the columns
+    differ.
+    """
+    from team_wtm.modeling.features import FEATURE_OPTIONS
+
+    model = read_json(manifest)["settings"]["model"]
+    parts = [
+        read_table("feature_groups", manifest),
+        read_table("quantity", manifest),
+        _read_h6(manifest),
+    ]
+    table = pd.concat(parts, ignore_index=True)
+    table = table[table["model"].eq(model)].drop_duplicates("features")
+    rows = table.set_index("features")
+    missing = [key for key, _, _ in COLUMN_SETS if key not in rows.index]
+    if missing:
+        raise ValueError(f"Column set scores are missing: {missing}")
+    view = rows.loc[[key for key, _, _ in COLUMN_SETS]].reset_index()
+    view.insert(1, "label", [label for _, label, _ in COLUMN_SETS])
+    view.insert(2, "contents", [text for _, _, text in COLUMN_SETS])
+    view.insert(3, "n_columns", [len(FEATURE_OPTIONS[k]) for k in view["features"]])
+    return view
