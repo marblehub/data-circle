@@ -18,7 +18,7 @@ from team_wtm.analysis.feature_checks import (
 )
 
 # Reference palette (validated slots 1 and 2), recessive ink and grid.
-BLUE, ORANGE = "#2a78d6", "#eb6834"
+BLUE, ORANGE = "#3e6fa8", "#c97b55"  # same calm palette as the dashboard
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 OPTION_LABELS = {

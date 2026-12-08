@@ -64,9 +64,8 @@ Everything else works offline.
 |---|---|
 | 🏠 **Overview** | Problem, goal, research questions, hypotheses H1–H6, data, modelling approach, three key messages |
 | 📂 **The data** | Pumps per condition, a map of Tanzania by region, condition by group (quantity, extraction type, age, management) |
-| 📊 **Model results** | 1. Compare setups (pick a model or a column set) · 2. The final model on the holdout · 3. Which columns make the model better · 4. Regions: seen vs unseen, missed repairs, map · 5. Technical specifications |
-| 🔍 **What the model relies on** | Grouped permutation importance and the evidence for H1–H6 |
-| 📝 **Summary & recommendations** | Main results, hypothesis results, limitations and recommendations |
+| 📊 **Model results** | 1. The final model on the holdout · 2. Which columns make the model better (column ladder) · 3. Regions: seen vs unseen, missed repairs, map · 4. More column checks (H6, quantity) · 5. What the model relies on (permutation importance) · 6. Technical specifications |
+| 📝 **Summary & recommendations** | Main results, H1–H6 with their evidence, limitations and recommendations |
 | 📚 **Glossary** | Every technical term in plain English, with an example from our results |
 
 The **sidebar** has a region picker. It changes the region spotlight in

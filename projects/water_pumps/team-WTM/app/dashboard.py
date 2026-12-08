@@ -7,8 +7,8 @@ Layout and widgets only. Every number comes from team_wtm.analysis.results
 (or team_wtm.analysis.glossary), which verify each report against the selected
 model's manifest. Nothing here fits a model or rescores the holdout.
 
-Tabs: Overview · The data · Model results (incl. regions) · What the model relies
-on · Summary & recommendations · Glossary. The sidebar picks a region.
+Tabs: Overview · The data · Model results (incl. importance and regions) ·
+Summary & recommendations · Glossary. The sidebar picks a region.
 """
 
 import pandas as pd
@@ -22,12 +22,17 @@ from team_wtm.analysis.overview import AGE_BANDS
 from team_wtm.artifacts import read_json
 
 # --- Colours: blue/orange = data series, status colours only with a label ----
-BLUE, ORANGE, GREY = "#2a78d6", "#eb6834", "#c3c2b7"
-TEAL, NAVY, INK, MUTED = "#0f8f7e", "#0f1f33", "#1d2939", "#667085"
+# One calm palette for every chart: a steel blue and a soft terracotta for data,
+# muted green / amber / brick for the three pump conditions.
+BLUE, ORANGE, GREY = "#3e6fa8", "#c97b55", "#c9ced6"
+TEAL, NAVY, INK, MUTED = "#4f8f8b", "#1f3a5f", "#1d2939", "#667085"
+AMBER_TEXT, BRICK = "#a8792a", "#b5544e"
+BLUE_SCALE = ["#eef3f9", "#9db7d6", "#3e6fa8", "#1f3a5f"]
+TERRACOTTA_SCALE = ["#fbf1ea", "#e3b49a", "#c97b55", "#8a4a2e"]
 CONDITION_COLORS = {
-    "functional": "#0ca30c",
-    "functional needs repair": "#fab219",
-    "non functional": "#d03b3b",
+    "functional": "#4f8f8b",
+    "functional needs repair": "#d9a74a",
+    "non functional": "#b5544e",
 }
 STATUS_COLORS = {
     results.SUPPORTED: ("#e7f6ec", "#1b7a3d"),
@@ -52,7 +57,7 @@ st.markdown(
 [data-testid="stSidebar"] h2 {{ color: #e6edf5; }}
 [data-testid="stSidebar"] code {{ background: rgba(255,255,255,0.14);
   color: #e6edf5 !important; }}
-.side-label {{ color: #3fd0b5 !important; font-size: 0.78rem; font-weight: 700;
+.side-label {{ color: #9fd3cb !important; font-size: 0.78rem; font-weight: 700;
   letter-spacing: 0.08em; margin: 1.2rem 0 0.3rem; }}
 .side-card {{ background: rgba(255,255,255,0.06); border-radius: 10px;
   padding: 0.7rem 0.9rem; font-size: 0.85rem; line-height: 1.5; }}
@@ -102,12 +107,22 @@ st.markdown(
   letter-spacing: 0.05em; text-transform: uppercase; }}
 .question-sub {{ font-size: 0.95rem; opacity: 0.9; }}
 .hyp {{ background: #f6f8fb; border: 1px solid #e4e7ec; border-radius: 10px;
-  padding: 0.6rem 0.7rem; height: 100%; min-height: 8.2rem; font-size: 0.85rem;
+  padding: 0.9rem 1rem; height: 100%; font-size: 1.05rem; line-height: 1.5;
   color: {INK}; }}
+.hyp .pill {{ font-size: 0.85rem; }}
 .grid {{ display: grid; gap: 1rem; grid-auto-rows: 1fr; align-items: stretch;
   margin-bottom: 0.9rem; }}
 .grid > div {{ height: auto !important; min-height: 0 !important;
   margin-bottom: 0 !important; }}
+.flow {{ display: flex; flex-wrap: nowrap; align-items: stretch; gap: 0.3rem;
+  margin: 0.4rem 0 0.8rem; }}
+.flow-step {{ flex: 1 1 0; display: flex; align-items: center; justify-content: center;
+  gap: 0.45rem; text-align: center; background: #eaf2fd; color: #173b6b;
+  border-radius: 12px; padding: 1.1rem 0.7rem; min-height: 5.5rem;
+  font-size: 1.02rem; font-weight: 600; }}
+.flow-step b {{ background: {BLUE}; color: white; border-radius: 999px;
+  padding: 0.1rem 0.55rem; font-size: 0.9rem; flex-shrink: 0; }}
+.arrow {{ color: {MUTED}; font-size: 1.1rem; align-self: center; }}
 .caption {{ font-size: 0.8rem; color: {MUTED}; font-style: italic; }}
 </style>
 """,
@@ -146,7 +161,6 @@ def load():
         "description": description,
         "glossary": glossary_terms(manifest),
         "overview": results.read_overview(),
-        "column_sets": results.column_set_scores(manifest),
     }
 
 
@@ -246,23 +260,6 @@ def gauge(value, title, colour):
 def explainer(title, text):
     with st.expander(f"💡 {title}"):
         st.markdown(text)
-
-
-def compare_cards(row, reference, specs, same_text):
-    """KPI cards for one setup, each with its difference to a reference setup."""
-    columns = st.columns(len(specs))
-    for column, (key, label, fmt, better) in zip(columns, specs):
-        value, base = row[key], reference[key]
-        diff = value - base
-        if abs(diff) < 1e-12:
-            note = same_text
-        else:
-            good = (diff > 0) == (better == "higher")
-            size = f"{abs(diff) * 100:.0f} pts" if "%" in fmt else fmt.format(abs(diff))
-            note = (
-                f"{'▲' if diff > 0 else '▼'} {size} · {'better' if good else 'worse'}"
-            )
-        kpi(column, fmt.format(value), label, note)
 
 
 def tanzania_map(table, colour, size, hover, scale, label, range_color=None):
@@ -369,7 +366,6 @@ st.markdown(
     tab_home,
     tab_data,
     tab_results,
-    tab_why,
     tab_summary,
     tab_terms,
 ) = st.tabs(
@@ -377,7 +373,6 @@ st.markdown(
         "🏠 Overview",
         "📂 The data",
         "📊 Model results",
-        "🔍 What the model relies on",
         "📝 Summary & recommendations",
         "📚 Glossary",
     ]
@@ -395,71 +390,43 @@ with tab_home:
         [
             (
                 '<div class="step"><span class="cat">Why it matters</span>'
-                "<h4>Many water pumps fail</h4><p>Reliable access to clean water "
-                "depends on finding pumps that are failing, need repair or no longer "
-                "work. Checking every pump costs time and money.</p></div>"
+                "<h4>Knowing which pumps fail, and where</h4><p>Reliable access "
+                "to clean water depends not only on installing water "
+                "infrastructure, but also on identifying pumps that are failing, "
+                "require repair, or are no longer operational.</p></div>"
             ),
             (
                 '<div class="step"><span class="cat">What we predict</span>'
                 "<h4>Three recorded conditions</h4><p><b>functional</b> · "
-                "<b>functional needs repair</b> · <b>non functional</b>, as recorded "
-                "at a survey visit. This is a supervised multiclass classification "
-                "problem.</p></div>"
+                "<b>functional needs repair</b> · <b>non functional</b>: the "
+                "condition recorded at one visit (2002–2013). A supervised "
+                "multiclass classification problem. Predicting this recorded "
+                "label differs from forecasting a future failure.</p></div>"
             ),
         ],
         2,
     )
 
     st.markdown("### 🎯 Goal")
-    card_grid(
-        [
-            f'<div class="hyp"><span class="pill" style="background:#eaf2fd;'
-            f'color:#173b6b">{number}</span><br>{text}</div>'
-            for number, text in [
-                (
-                    "1",
-                    "Explore and assess the quality of the Tanzanian water-point data.",
-                ),
-                ("2", "Identify factors associated with pump functionality."),
-                ("3", "Develop and compare machine-learning classification models."),
-                (
-                    "4",
-                    "Communicate findings that may support maintenance prioritisation.",
-                ),
-            ]
-        ],
-        4,
+    box(
+        "<ol style='margin:0;padding-left:1.2rem'>"
+        "<li>Explore and assess the quality of the Tanzanian water-point data.</li>"
+        "<li>Identify factors associated with pump functionality.</li>"
+        "<li>Develop and compare machine-learning classification models.</li>"
+        "<li>Communicate findings that may support maintenance prioritisation.</li>"
+        "</ol>",
+        "blue",
     )
 
     # --- 2. Research questions
     st.markdown("### ❓ Research questions")
     st.markdown(
-        '<div class="question">❓ <b>Main question:</b> which location, '
-        "construction, water-supply and management characteristics are "
-        "associated with recorded waterpoint condition?<br>"
-        '<span class="question-sub">🤖 <b>Modelling question:</b> how well can '
-        "these characteristics distinguish the three states on records held out "
-        "from training?</span></div>",
+        '<div class="question">❓ <b>Main question:</b> which factors are linked '
+        "to pump failure, and where?<br>"
+        '<span class="question-sub">⚙️ <b>Modelling question:</b> can a model help '
+        "decide which pumps to check first?</span></div>",
         unsafe_allow_html=True,
     )
-    with st.expander("Initial research questions (project README)"):
-        st.markdown(
-            "- Are older pumps more likely to require repair or become "
-            "non-functional?\n"
-            "- Does pump or extraction type influence functionality?\n"
-            "- Are particular regions or basins associated with higher failure "
-            "rates?\n"
-            "- How are water quantity and water quality related to pump status?\n"
-            "- Does management structure show an association with pump "
-            "functionality?\n"
-            "- Does installer or funder information provide useful predictive "
-            "information?\n"
-            "- Which features are most useful for distinguishing pumps that need "
-            "repair from fully functional pumps?\n"
-            "- Can geographical and predictive information help identify areas "
-            "where maintenance attention may be most valuable?"
-        )
-
     # --- 3. Hypotheses (wording only; results are in the Summary tab)
     st.markdown("### 🧪 Hypotheses")
     card_grid(
@@ -476,95 +443,57 @@ with tab_home:
     st.markdown("### 📂 Data")
     counts = overview_summary["conditions"]
     total = overview_summary["records"]
-    card_grid(
-        [
-            (
-                '<div class="step"><span class="cat">Source</span>'
-                "<h4>Taarifa and the Tanzanian Ministry of Water</h4><p>Via the "
-                "DrivenData competition 'Pump it Up: Data Mining the Water Table'. "
-                "Records from 2002 to 2013.</p></div>"
-            ),
-            (
-                '<div class="step"><span class="cat">Size</span>'
-                f"<h4>{total:,} labelled waterpoints</h4><p>40 columns: location, "
-                "pump technology, water source, quantity and quality, management, "
-                "payment, population and construction year.</p></div>"
-            ),
-            '<div class="step"><span class="cat">Target</span>'
-            "<h4>Recorded condition</h4><p>"
-            + " · ".join(
-                f"{name}: {count / total:.0%}" for name, count in counts.items()
-            )
-            + "</p></div>",
-            (
-                '<div class="step"><span class="cat">Data quality</span>'
-                "<h4>Gaps to keep in mind</h4><p>Construction year is unknown for 35% "
-                "of pumps, and for every pump in Dodoma, Kagera, Mbeya and Tabora. "
-                "Some coordinates are placeholders.</p></div>"
-            ),
-        ],
-        4,
+    d1, d2, d3, d4 = st.columns(4)
+    kpi(d1, f"{total:,}", "Labelled waterpoints", "Taarifa · Ministry of Water")
+    kpi(d2, f"{len(map_regions)}", "Regions", "across Tanzania")
+    kpi(d3, "40", "Columns", "location, water, management…")
+    kpi(d4, "2002–2013", "Recording years", "one visit per pump")
+    st.write("")
+    caption(
+        "Recorded condition: "
+        + " · ".join(f"{name} {count / total:.0%}" for name, count in counts.items())
+        + " · Data quality: construction year is unknown for 35% of pumps (every "
+        "pump in Dodoma, Kagera, Mbeya and Tabora), and some coordinates are "
+        "placeholders. Source: DrivenData 'Pump it Up: Data Mining the Water Table'."
     )
 
     # --- 5. Modelling approach
-    st.markdown("### 🤖 Modelling approach")
-    card_grid(
-        [
-            f'<div class="step"><span class="cat">Step {i}</span>'
-            f"<h4>{title}</h4><p>{text}</p></div>"
-            for i, (title, text) in enumerate(
-                [
-                    (
-                        "Keep a fair test aside",
-                        (
-                            f"{identity.holdout_records:,} pumps (20%) are held out and "
-                            "scored only once, at the very end."
-                        ),
-                    ),
-                    (
-                        "Train and test in 5 folds",
-                        (
-                            f"{identity.development_records:,} development pumps in 5 "
-                            "folds; identical records stay in the same fold. Cleaning "
-                            "and encoding are learned on each fold's training part only."
-                        ),
-                    ),
-                    (
-                        "Compare 5 models",
-                        (
-                            "Majority baseline, Logistic Regression and Random Forest, "
-                            "each with and without balanced class weights. Main score: "
-                            "macro F1, plus repair recall and precision."
-                        ),
-                    ),
-                    (
-                        "Test which columns help",
-                        (
-                            "Add column groups step by step (age, missing-value flags, "
-                            "location), check water quantity, and compare one column "
-                            "with all columns (H6)."
-                        ),
-                    ),
-                    (
-                        "Choose and score once",
-                        (
-                            f"{identity.model_label} on 22 columns chosen; then the "
-                            "holdout is scored once."
-                        ),
-                    ),
-                    (
-                        "Check and explain",
-                        (
-                            "Validate in regions the model has never seen, and measure "
-                            "which column groups it relies on (permutation importance)."
-                        ),
-                    ),
-                ],
-                start=1,
-            )
-        ],
-        3,
+    st.markdown("### ⚙️ Modelling approach")
+    steps = [
+        "Hold out 20%",
+        "5-fold training",
+        "Compare 5 models",
+        "Test columns",
+        "Choose & score",
+        "Check & explain",
+    ]
+    st.markdown(
+        '<div class="flow">'
+        + '<span class="arrow">→</span>'.join(
+            f'<span class="flow-step"><b>{i}</b> {name}</span>'
+            for i, name in enumerate(steps, start=1)
+        )
+        + "</div>",
+        unsafe_allow_html=True,
     )
+    with st.expander("Details of each step"):
+        st.markdown(
+            f"1. **Hold out 20%:** {identity.holdout_records:,} pumps are kept aside "
+            "and scored only once, at the very end.\n"
+            f"2. **5-fold training:** {identity.development_records:,} development "
+            "pumps in 5 folds; identical records stay in the same fold. Cleaning and "
+            "encoding are learned on each fold's training part only.\n"
+            "3. **Compare 5 models:** majority baseline, Logistic Regression and "
+            "Random Forest, each with and without balanced class weights. Main "
+            "score: macro F1, plus repair recall and precision.\n"
+            "4. **Test columns:** add column groups step by step (age, missing-value "
+            "flags, location), check water quantity, and compare one column with "
+            "all columns (H6).\n"
+            f"5. **Choose & score:** {identity.model_label} on 22 columns; "
+            "then the holdout is scored once.\n"
+            "6. **Check & explain:** validate in regions the model has "
+            "never seen, and measure which column groups it relies on."
+        )
 
     # --- 6. Results in short
     st.markdown("### Three key messages")
@@ -588,7 +517,7 @@ with tab_home:
                 f"It finds {scores['repair_recall']:.0%} of pumps that need repair; "
                 f"{scores['repair_precision']:.0%} of its repair calls are right."
             ),
-            "#d99a00",
+            AMBER_TEXT,
         ),
         (
             m3,
@@ -598,7 +527,7 @@ with tab_home:
                 "Share of repairs found in a region the model has never seen "
                 f"(vs {seen['repair_recall_mean']:.0%} in known regions)."
             ),
-            "#b42318",
+            BRICK,
         ),
     ]:
         column.markdown(
@@ -678,8 +607,8 @@ with tab_home:
         3,
     )
     caption(
-        "Tabs: The data · Model results (incl. regions) · What the model relies "
-        "on · Summary & recommendations · Glossary (every technical term)"
+        "Tabs: The data · Model results · Summary & recommendations · "
+        "Glossary (every technical term)"
     )
 
 
@@ -750,7 +679,7 @@ with tab_data:
                     "longitude": False,
                     choice: False if choice == "Number of pumps" else ":.0%",
                 },
-                scale="Oranges" if choice != "Number of pumps" else "Blues",
+                scale=TERRACOTTA_SCALE if choice != "Number of pumps" else BLUE_SCALE,
                 label=choice,
             ),
             width="stretch",
@@ -821,117 +750,20 @@ with tab_data:
 with tab_results:
     explainer(
         "What is this tab showing?",
-        "**1. Compare setups:** pick another model or column set and see how it "
-        "scores against the final model (5 development folds).\n\n"
-        "**2. The final model:** its scores on the **holdout**, pumps kept aside "
+        "**1. The final model:** its scores on the **holdout**, pumps kept aside "
         "and scored once, after the model was chosen.\n\n"
-        "**3. Which columns make the model better:** the same model trained with "
-        "different columns.\n\n"
-        "**4. Regions:** where the model works and where it struggles, including "
-        "regions it has never seen.\n\n"
-        "**5. Technical specifications** (at the bottom). See the Glossary tab "
+        "**2. Which columns make the model better:** the same model trained with "
+        "more and more columns; location adds the most.\n\n"
+        "**3. Regions:** so where does the model work? Known regions vs regions "
+        "it has never seen.\n\n"
+        "**4. More column checks:** one column alone vs all (H6), with and "
+        "without water quantity (H3).\n\n"
+        "**5. What the model relies on:** which column groups it needs most "
+        "(permutation importance).\n\n"
+        "**6. Technical specifications** (at the bottom). See the Glossary tab "
         "for any term.",
     )
 
-    st.markdown("### 🧩 Compare setups")
-    caption(
-        "Mean over 5 development folds · the holdout is not used · ▲/▼ = "
-        "difference to the reference"
-    )
-    models_view = results.model_comparison_view(tables["model_comparison"])
-    model_rows = models_view.set_index("Model")
-    column_sets = data["column_sets"].set_index("label")
-    pick_left, pick_right = st.columns(2)
-    model_choice = pick_left.selectbox(
-        "Pick a model (all use the 13 base columns)",
-        model_rows.index.tolist(),
-        index=model_rows.index.tolist().index(identity.model_label),
-    )
-    column_set = pick_right.selectbox(
-        f"Pick a column set ({identity.model_label})",
-        column_sets.index.tolist(),
-        index=0,
-    )
-
-    st.markdown(f"#### Model: {model_choice}")
-    caption(
-        f"13 base columns · compared with {identity.model_label} on the same columns"
-    )
-    compare_cards(
-        model_rows.loc[model_choice],
-        model_rows.loc[identity.model_label],
-        [
-            ("Macro F1", "Macro F1", "{:.3f}", "higher"),
-            ("Accuracy", "Accuracy", "{:.0%}", "higher"),
-            ("Repair recall", "Repairs found (recall)", "{:.0%}", "higher"),
-            ("Repair precision", "Repair calls right", "{:.0%}", "higher"),
-            ("False repair alarms per fold", "False alarms / fold", "{:,.0f}", "lower"),
-        ],
-        "selected model",
-    )
-
-    chosen_set, final_set = column_sets.loc[column_set], column_sets.iloc[0]
-    st.markdown(f"#### Column set: {column_set}")
-    caption(
-        f"{chosen_set['n_columns']} columns: {chosen_set['contents']} · compared "
-        "with all 22 columns (the final model)"
-    )
-    compare_cards(
-        chosen_set,
-        final_set,
-        [
-            ("macro_f1_mean", "Macro F1", "{:.3f}", "higher"),
-            ("repair_recall_mean", "Repairs found (recall)", "{:.0%}", "higher"),
-            ("repair_precision_mean", "Repair calls right", "{:.0%}", "higher"),
-            ("missed_repairs_mean", "Missed repairs / fold", "{:,.0f}", "lower"),
-            ("false_repair_alarms_mean", "False alarms / fold", "{:,.0f}", "lower"),
-        ],
-        "final model",
-    )
-    with st.expander("All column sets side by side"):
-        st.dataframe(
-            data["column_sets"][
-                [
-                    "label",
-                    "n_columns",
-                    "macro_f1_mean",
-                    "repair_recall_mean",
-                    "repair_precision_mean",
-                    "missed_repairs_mean",
-                    "false_repair_alarms_mean",
-                ]
-            ]
-            .rename(
-                columns={
-                    "label": "Column set",
-                    "n_columns": "Columns",
-                    "macro_f1_mean": "Macro F1",
-                    "repair_recall_mean": "Repair recall",
-                    "repair_precision_mean": "Repair precision",
-                    "missed_repairs_mean": "Missed repairs / fold",
-                    "false_repair_alarms_mean": "False alarms / fold",
-                }
-            )
-            .style.format(
-                {
-                    "Macro F1": "{:.3f}",
-                    "Repair recall": "{:.3f}",
-                    "Repair precision": "{:.3f}",
-                    "Missed repairs / fold": "{:,.0f}",
-                    "False alarms / fold": "{:,.0f}",
-                }
-            ),
-            hide_index=True,
-            width="stretch",
-        )
-    box(
-        "Not every model was tested with every column set: all 5 models use the "
-        "13 base columns, and the column sets were tested with the final model "
-        "type only.",
-        "yellow",
-    )
-
-    st.divider()
     st.markdown(f"### The final model: {identity.model_label}, all 22 columns")
     caption(f"Holdout: {identity.holdout_records:,} pumps kept aside, scored once")
     k1, k2, k3, k4 = st.columns(4)
@@ -1021,7 +853,7 @@ with tab_results:
             x=labels,
             y=labels,
             text_auto=True,
-            color_continuous_scale="Blues",
+            color_continuous_scale=BLUE_SCALE,
             labels={"x": "Predicted", "y": "Real", "color": "Pumps"},
         )
         figure.update_layout(height=320, margin=MARGIN, coloraxis_showscale=False)
@@ -1131,7 +963,7 @@ with tab_results:
         )
 
 # ---------------------------------------------------------------------------
-# Model results, part 4: regions
+# Model results, part 2b: regions (right after the column ladder)
 # ---------------------------------------------------------------------------
 
 with tab_results:
@@ -1278,7 +1110,7 @@ with tab_results:
                 "latitude": False,
                 "longitude": False,
             },
-            scale="Blues",
+            scale=BLUE_SCALE,
             label="Repair recall",
             range_color=[0, 0.7],
         ),
@@ -1322,7 +1154,10 @@ with tab_results:
     )
 
 
+# Model results, part 3: more column checks (H6, quantity)
 with tab_results:
+    st.divider()
+    st.markdown("### More column checks")
     left, right = st.columns(2)
     with left:
         st.markdown("#### One column alone vs all together (H6)")
@@ -1377,35 +1212,10 @@ with tab_results:
         )
 
 
-# Model results, last item: technical specifications (collapsed)
+# Model results, part 4: what the model relies on
 with tab_results:
     st.divider()
-    settings = data["settings"]
-    model_settings = settings["settings"]["model_settings"]
-    with st.expander("📄 Technical specifications"):
-        box(
-            f"<b>Model:</b> {identity.model_label}, "
-            f"{model_settings['n_estimators']} trees, "
-            f"seed {model_settings['random_state']}<br>"
-            f"<b>Columns:</b> {identity.feature_count} "
-            f"(column set '{identity.features}')<br>"
-            f"<b>Development:</b> {identity.development_records:,} pumps, "
-            f"{identity.folds} folds<br>"
-            f"<b>Holdout:</b> {identity.holdout_records:,} pumps, scored once<br>"
-            f"<b>Saved model:</b> refitted on all {settings['fit_rows']:,} labelled "
-            "pumps after the holdout score<br>"
-            f"<b>Run ID:</b> <code>{identity.run_id}</code><br>"
-            f"<b>scikit-learn:</b> {settings['versions']['scikit_learn']}<br><br>"
-            f"<b>Holdout scores:</b> macro F1 {scores['macro_f1']:.3f} · accuracy "
-            f"{scores['accuracy']:.1%} · repair recall {scores['repair_recall']:.1%} · "
-            f"repair precision {scores['repair_precision']:.1%}<br>"
-            f"<b>Development:</b> macro F1 {seen['macro_f1_mean']:.3f} ± "
-            f"{seen['macro_f1_std']:.3f}",
-            "blue",
-        )
-
-
-with tab_why:
+    st.markdown("### 🔍 What does the model rely on?")
     description = data["description"]
     per_fold = description["records_evaluated_per_fold"]
     explainer(
@@ -1422,7 +1232,7 @@ with tab_why:
     )
     left, right = st.columns([3, 2])
     with left:
-        st.markdown("#### What the model relies on")
+        st.markdown("#### Drop in score when a column group is shuffled")
         caption(
             f"{description['folds']} development folds · {sum(per_fold):,} test pumps · "
             f"{description['repeats_per_group_and_fold']} shuffles per group and fold"
@@ -1470,23 +1280,33 @@ with tab_why:
             "green",
         )
 
+
+# Model results, last item: technical specifications (collapsed)
+with tab_results:
     st.divider()
-    st.markdown("### Hypotheses H1–H6: what the evidence says")
-    caption(
-        "Wording from the Sprint 1 research framework · supported = association, "
-        "not cause"
-    )
-    big_cards = []
-    for _, row in results.hypotheses_view().iterrows():
-        background, text = STATUS_COLORS[row["Status"]]
-        big_cards.append(
-            f'<div class="term"><span class="pill" style="background:{background};'
-            f'color:{text}">{row["ID"]} · {row["Status"]}</span>'
-            f"<h4 style='margin-top:0.5rem'>{row['Hypothesis']}</h4>"
-            f"<p><b>Evidence:</b> {row['Evidence']}</p>"
-            f"<p><b>Still open:</b> {row['Still open']}</p></div>"
+    settings = data["settings"]
+    model_settings = settings["settings"]["model_settings"]
+    with st.expander("📄 Technical specifications"):
+        box(
+            f"<b>Model:</b> {identity.model_label}, "
+            f"{model_settings['n_estimators']} trees, "
+            f"seed {model_settings['random_state']}<br>"
+            f"<b>Columns:</b> {identity.feature_count} "
+            f"(column set '{identity.features}')<br>"
+            f"<b>Development:</b> {identity.development_records:,} pumps, "
+            f"{identity.folds} folds<br>"
+            f"<b>Holdout:</b> {identity.holdout_records:,} pumps, scored once<br>"
+            f"<b>Saved model:</b> refitted on all {settings['fit_rows']:,} labelled "
+            "pumps after the holdout score<br>"
+            f"<b>Run ID:</b> <code>{identity.run_id}</code><br>"
+            f"<b>scikit-learn:</b> {settings['versions']['scikit_learn']}<br><br>"
+            f"<b>Holdout scores:</b> macro F1 {scores['macro_f1']:.3f} · accuracy "
+            f"{scores['accuracy']:.1%} · repair recall {scores['repair_recall']:.1%} · "
+            f"repair precision {scores['repair_precision']:.1%}<br>"
+            f"<b>Development:</b> macro F1 {seen['macro_f1_mean']:.3f} ± "
+            f"{seen['macro_f1_std']:.3f}",
+            "blue",
         )
-    card_grid(big_cards, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -1530,7 +1350,7 @@ with tab_summary:
                         f"{scores['missed_repairs']} of {scores['repair_support']} "
                         f"missed; {scores['repair_precision']:.0%} of repair calls right."
                     ),
-                    "#d99a00",
+                    AMBER_TEXT,
                 ),
                 (
                     f"{unseen['repair_recall_mean']:.0%}",
@@ -1539,7 +1359,7 @@ with tab_summary:
                         "Repair recall in regions the model has never seen, against "
                         f"{seen['repair_recall_mean']:.0%} in known regions."
                     ),
-                    "#b42318",
+                    BRICK,
                 ),
                 (
                     "#1",
@@ -1554,17 +1374,22 @@ with tab_summary:
         ],
         4,
     )
-    st.markdown("#### Hypotheses: what we found")
-    status_cards = []
+    st.markdown("#### Hypotheses H1–H6: what the evidence says")
+    caption(
+        "Wording from the Sprint 1 research framework · supported = association, "
+        "not cause"
+    )
+    big_cards = []
     for _, row in results.hypotheses_view().iterrows():
         background, text = STATUS_COLORS[row["Status"]]
-        status_cards.append(
-            f'<div class="hyp"><span class="pill" style="background:{background};'
-            f'color:{text}">{row["ID"]} · {row["Status"]}</span><br>'
-            f"{row['Hypothesis']}</div>"
+        big_cards.append(
+            f'<div class="term"><span class="pill" style="background:{background};'
+            f'color:{text}">{row["ID"]} · {row["Status"]}</span>'
+            f"<h4 style='margin-top:0.5rem'>{row['Hypothesis']}</h4>"
+            f"<p><b>Evidence:</b> {row['Evidence']}</p>"
+            f"<p><b>Still open:</b> {row['Still open']}</p></div>"
         )
-    card_grid(status_cards, 3)
-    caption("Evidence for each one: tab 'What the model relies on'")
+    card_grid(big_cards, 2)
 
     # --- Limitations
     st.markdown("### ⚠️ Limitations")
