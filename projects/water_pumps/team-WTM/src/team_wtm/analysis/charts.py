@@ -88,7 +88,7 @@ def chart_feature_options(path):
         fontsize=11,
     )
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
@@ -152,7 +152,7 @@ def chart_region_transfer(path):
         color=MUTED,
         fontsize=8,
     )
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 

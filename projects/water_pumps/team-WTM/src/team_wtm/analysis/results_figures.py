@@ -19,7 +19,7 @@ from team_wtm.config import SETTINGS
 
 FIGURE_DIR = SETTINGS.figures_dir / "sprint3"
 SIZE = (10, 5.6)  # 16:9, fits a slide
-DPI = 200
+DPI = 300
 NOTE = "Associations in the recorded data, not causes or forecasts of failures."
 
 

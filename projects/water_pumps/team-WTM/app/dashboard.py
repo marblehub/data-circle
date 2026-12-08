@@ -7,8 +7,8 @@ Layout and widgets only. Every number comes from team_wtm.analysis.results
 (or team_wtm.analysis.glossary), which verify each report against the selected
 model's manifest. Nothing here fits a model or rescores the holdout.
 
-Tabs: Overview · The data · Model results · Regions · What the model relies on ·
-Maintenance view · About this model · Glossary. The sidebar picks a region.
+Tabs: Overview · The data · Model results (incl. regions) · What the model relies
+on · Summary & recommendations · Glossary. The sidebar picks a region.
 """
 
 import pandas as pd
@@ -179,6 +179,22 @@ def kpi(column, value, label, note=""):
     )
 
 
+# Download button on every chart: PNG at 300 dpi (plotly draws at 96 dpi,
+# so scale = 300 / 96).
+PLOT_CONFIG = {
+    "toImageButtonOptions": {
+        "format": "png",
+        "scale": 300 / 96,
+        "filename": "pumpwatch",
+    }
+}
+
+
+def plot(figure, **kwargs):
+    """Show a plotly chart; its download button saves a 300 dpi PNG."""
+    st.plotly_chart(figure, config=PLOT_CONFIG, **kwargs)
+
+
 def box(text, colour):
     st.markdown(f'<div class="box box-{colour}">{text}</div>', unsafe_allow_html=True)
 
@@ -296,7 +312,10 @@ with st.sidebar:
     st.markdown(
         '<div class="side-label">🎯 REGION SPOTLIGHT</div>', unsafe_allow_html=True
     )
-    st.markdown("Pick a region to see how well the model finds its repairs.")
+    st.markdown(
+        "Pick a region to see how well the model finds its repairs "
+        "(Model results → Regions)."
+    )
     region_names = regions.sort_values("Region")["Region"].tolist()
     default = region_names.index("Mbeya") if "Mbeya" in region_names else 0
     region = st.selectbox(
@@ -350,20 +369,16 @@ st.markdown(
     tab_home,
     tab_data,
     tab_results,
-    tab_regions,
     tab_why,
-    tab_maint,
-    tab_about,
+    tab_summary,
     tab_terms,
 ) = st.tabs(
     [
         "🏠 Overview",
         "📂 The data",
         "📊 Model results",
-        "🗺️ Regions",
         "🔍 What the model relies on",
-        "🔧 Maintenance view",
-        "ℹ️ About this model",
+        "📝 Summary & recommendations",
         "📚 Glossary",
     ]
 )
@@ -374,6 +389,50 @@ st.markdown(
 # ---------------------------------------------------------------------------
 
 with tab_home:
+    # --- 1. Problem and goal
+    st.markdown("### 🚰 Problem")
+    card_grid(
+        [
+            (
+                '<div class="step"><span class="cat">Why it matters</span>'
+                "<h4>Many water pumps fail</h4><p>Reliable access to clean water "
+                "depends on finding pumps that are failing, need repair or no longer "
+                "work. Checking every pump costs time and money.</p></div>"
+            ),
+            (
+                '<div class="step"><span class="cat">What we predict</span>'
+                "<h4>Three recorded conditions</h4><p><b>functional</b> · "
+                "<b>functional needs repair</b> · <b>non functional</b>, as recorded "
+                "at a survey visit. This is a supervised multiclass classification "
+                "problem.</p></div>"
+            ),
+        ],
+        2,
+    )
+
+    st.markdown("### 🎯 Goal")
+    card_grid(
+        [
+            f'<div class="hyp"><span class="pill" style="background:#eaf2fd;'
+            f'color:#173b6b">{number}</span><br>{text}</div>'
+            for number, text in [
+                (
+                    "1",
+                    "Explore and assess the quality of the Tanzanian water-point data.",
+                ),
+                ("2", "Identify factors associated with pump functionality."),
+                ("3", "Develop and compare machine-learning classification models."),
+                (
+                    "4",
+                    "Communicate findings that may support maintenance prioritisation.",
+                ),
+            ]
+        ],
+        4,
+    )
+
+    # --- 2. Research questions
+    st.markdown("### ❓ Research questions")
     st.markdown(
         '<div class="question">❓ <b>Main question:</b> which location, '
         "construction, water-supply and management characteristics are "
@@ -383,12 +442,131 @@ with tab_home:
         "from training?</span></div>",
         unsafe_allow_html=True,
     )
-    caption(
-        "Data: Taarifa and the "
-        "Tanzanian Ministry of Water, via the DrivenData competition 'Pump it Up: "
-        f"Data Mining the Water Table' · {overview_summary['records']:,} labelled "
-        "waterpoints"
+    with st.expander("Initial research questions (project README)"):
+        st.markdown(
+            "- Are older pumps more likely to require repair or become "
+            "non-functional?\n"
+            "- Does pump or extraction type influence functionality?\n"
+            "- Are particular regions or basins associated with higher failure "
+            "rates?\n"
+            "- How are water quantity and water quality related to pump status?\n"
+            "- Does management structure show an association with pump "
+            "functionality?\n"
+            "- Does installer or funder information provide useful predictive "
+            "information?\n"
+            "- Which features are most useful for distinguishing pumps that need "
+            "repair from fully functional pumps?\n"
+            "- Can geographical and predictive information help identify areas "
+            "where maintenance attention may be most valuable?"
+        )
+
+    # --- 3. Hypotheses (wording only; results are in the Summary tab)
+    st.markdown("### 🧪 Hypotheses")
+    card_grid(
+        [
+            f'<div class="hyp"><span class="pill" style="background:#eaf2fd;'
+            f'color:#173b6b">{row["ID"]}</span><br>{row["Hypothesis"]}</div>'
+            for _, row in results.hypotheses_view().iterrows()
+        ],
+        3,
     )
+    caption("Wording from the Sprint 1 research framework")
+
+    # --- 4. Data
+    st.markdown("### 📂 Data")
+    counts = overview_summary["conditions"]
+    total = overview_summary["records"]
+    card_grid(
+        [
+            (
+                '<div class="step"><span class="cat">Source</span>'
+                "<h4>Taarifa and the Tanzanian Ministry of Water</h4><p>Via the "
+                "DrivenData competition 'Pump it Up: Data Mining the Water Table'. "
+                "Records from 2002 to 2013.</p></div>"
+            ),
+            (
+                '<div class="step"><span class="cat">Size</span>'
+                f"<h4>{total:,} labelled waterpoints</h4><p>40 columns: location, "
+                "pump technology, water source, quantity and quality, management, "
+                "payment, population and construction year.</p></div>"
+            ),
+            '<div class="step"><span class="cat">Target</span>'
+            "<h4>Recorded condition</h4><p>"
+            + " · ".join(
+                f"{name}: {count / total:.0%}" for name, count in counts.items()
+            )
+            + "</p></div>",
+            (
+                '<div class="step"><span class="cat">Data quality</span>'
+                "<h4>Gaps to keep in mind</h4><p>Construction year is unknown for 35% "
+                "of pumps, and for every pump in Dodoma, Kagera, Mbeya and Tabora. "
+                "Some coordinates are placeholders.</p></div>"
+            ),
+        ],
+        4,
+    )
+
+    # --- 5. Modelling approach
+    st.markdown("### 🤖 Modelling approach")
+    card_grid(
+        [
+            f'<div class="step"><span class="cat">Step {i}</span>'
+            f"<h4>{title}</h4><p>{text}</p></div>"
+            for i, (title, text) in enumerate(
+                [
+                    (
+                        "Keep a fair test aside",
+                        (
+                            f"{identity.holdout_records:,} pumps (20%) are held out and "
+                            "scored only once, at the very end."
+                        ),
+                    ),
+                    (
+                        "Train and test in 5 folds",
+                        (
+                            f"{identity.development_records:,} development pumps in 5 "
+                            "folds; identical records stay in the same fold. Cleaning "
+                            "and encoding are learned on each fold's training part only."
+                        ),
+                    ),
+                    (
+                        "Compare 5 models",
+                        (
+                            "Majority baseline, Logistic Regression and Random Forest, "
+                            "each with and without balanced class weights. Main score: "
+                            "macro F1, plus repair recall and precision."
+                        ),
+                    ),
+                    (
+                        "Test which columns help",
+                        (
+                            "Add column groups step by step (age, missing-value flags, "
+                            "location), check water quantity, and compare one column "
+                            "with all columns (H6)."
+                        ),
+                    ),
+                    (
+                        "Choose and score once",
+                        (
+                            f"{identity.model_label} on 22 columns chosen; then the "
+                            "holdout is scored once."
+                        ),
+                    ),
+                    (
+                        "Check and explain",
+                        (
+                            "Validate in regions the model has never seen, and measure "
+                            "which column groups it relies on (permutation importance)."
+                        ),
+                    ),
+                ],
+                start=1,
+            )
+        ],
+        3,
+    )
+
+    # --- 6. Results in short
     st.markdown("### Three key messages")
     m1, m2, m3 = st.columns(3)
     for column, number, title, text, colour in [
@@ -464,26 +642,6 @@ with tab_home:
             "red",
         )
 
-    st.markdown("### Hypotheses H1–H6 at a glance")
-    short = {
-        "H1": "Older pumps work less",
-        "H2": "Location matters",
-        "H3": "Enough water, more working",
-        "H4": "Technology matters",
-        "H5": "Management and payment matter",
-        "H6": "Combined columns predict better",
-    }
-    small_cards = []
-    for _, row in results.hypotheses_view().iterrows():
-        background, text = STATUS_COLORS[row["Status"]]
-        small_cards.append(
-            f'<div class="hyp"><span class="pill" style="background:{background};'
-            f'color:{text}">{row["ID"]}</span><br><b>{short[row["ID"]]}</b><br>'
-            f'<span style="color:{text}">{row["Status"]}</span></div>'
-        )
-    card_grid(small_cards, 6)
-    caption("Evidence for each one: tab 'What the model relies on'")
-
     st.markdown("### How we got here")
     steps = [
         (
@@ -520,8 +678,8 @@ with tab_home:
         3,
     )
     caption(
-        "Tabs: The data · Model results · Regions · What the model relies on · "
-        "Maintenance view · About this model · Glossary (every technical term)"
+        "Tabs: The data · Model results (incl. regions) · What the model relies "
+        "on · Summary & recommendations · Glossary (every technical term)"
     )
 
 
@@ -563,7 +721,7 @@ with tab_data:
             margin={"l": 0, "r": 80, "t": 10, "b": 0},
             showlegend=False,
         )
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
 
     left, right = st.columns([3, 2])
     with left:
@@ -579,7 +737,7 @@ with tab_data:
             places["functional needs repair"] / places["pumps"]
         )
         places["Number of pumps"] = places["pumps"]
-        st.plotly_chart(
+        plot(
             tanzania_map(
                 places,
                 colour=choice,
@@ -636,7 +794,7 @@ with tab_data:
             legend={"orientation": "h", "y": -0.15},
             xaxis_tickformat=".0%",
         )
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
         hypothesis = {
             "Water quantity": "H3",
             "Extraction type": "H4",
@@ -668,7 +826,11 @@ with tab_results:
         "**2. The final model:** its scores on the **holdout**, pumps kept aside "
         "and scored once, after the model was chosen.\n\n"
         "**3. Which columns make the model better:** the same model trained with "
-        "different columns. See the Glossary tab for any term.",
+        "different columns.\n\n"
+        "**4. Regions:** where the model works and where it struggles, including "
+        "regions it has never seen.\n\n"
+        "**5. Technical specifications** (at the bottom). See the Glossary tab "
+        "for any term.",
     )
 
     st.markdown("### 🧩 Compare setups")
@@ -798,7 +960,7 @@ with tab_results:
     with left:
         st.markdown("#### Share of real repairs found")
         caption("Holdout pumps that really need repair, found by the model")
-        st.plotly_chart(
+        plot(
             gauge(scores["repair_recall"], "repair recall (holdout)", TEAL),
             width="stretch",
         )
@@ -829,7 +991,7 @@ with tab_results:
             range_y=[0, 1],
         )
         figure.update_layout(height=360, margin=MARGIN, legend={"orientation": "h"})
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
 
     st.divider()
     left, right = st.columns(2)
@@ -849,7 +1011,7 @@ with tab_results:
         )
         figure.update_traces(texttemplate="%{text:.3f}", textposition="inside")
         figure.update_layout(height=320, margin=MARGIN, yaxis_title=None)
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
     with right:
         st.markdown("#### Where the model is right and wrong")
         caption(f"Confusion matrix · {identity.holdout_records:,} holdout pumps")
@@ -863,7 +1025,7 @@ with tab_results:
             labels={"x": "Predicted", "y": "Real", "color": "Pumps"},
         )
         figure.update_layout(height=320, margin=MARGIN, coloraxis_showscale=False)
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
         matrix = scores["confusion_matrix"]
         correct = sum(matrix[i][i] for i in range(3))
         box(
@@ -879,177 +1041,7 @@ with tab_results:
 
 
 # ---------------------------------------------------------------------------
-# Tab 2: regions
-# ---------------------------------------------------------------------------
-
-with tab_regions:
-    explainer(
-        "What is this tab showing?",
-        "How repair detection changes by **region**. *Seen* = the region was in "
-        "training (main folds). *Unseen* = the whole region was hidden during "
-        "training (region folds), like using the model in a new area. Regions with "
-        f"{SMALL} are grey: their scores are too uncertain to compare.",
-    )
-    st.markdown(f"### 🎯 Spotlight: {region}")
-    row = transfer.loc[region]
-    g1, g2, g3 = st.columns(3)
-    with g1:
-        st.plotly_chart(
-            gauge(row["repair_recall_main"], "region seen in training", BLUE),
-            width="stretch",
-        )
-    with g2:
-        st.plotly_chart(
-            gauge(row["repair_recall_unseen"], "region unseen", ORANGE),
-            width="stretch",
-        )
-    with g3:
-        st.write("")
-        kpi(
-            st,
-            f"{int(row['repair_records'])}",
-            "Pumps that need repair",
-            f"of {int(row['records']):,} pumps",
-        )
-        st.write("")
-        kpi(
-            st,
-            f"{int(row['missed_repairs_main'])} → {int(row['missed_repairs_unseen'])}",
-            "Missed repairs",
-            "seen → unseen",
-        )
-    if row["too_small"]:
-        box(f"⚠️ <b>{region}</b> has {SMALL}. Do not compare its score.", "yellow")
-
-    st.divider()
-    left, right = st.columns([3, 2])
-    with left:
-        st.markdown("#### How your region compares")
-        caption("Repair recall in seen regions (main folds) · selected region in dark")
-        chart = regions.sort_values("Repair recall").copy()
-        chart["Group"] = [
-            "Selected" if r == region else ("Reliable" if ok else "Too small")
-            for r, ok in zip(chart["Region"], chart["Reliable"])
-        ]
-        figure = px.bar(
-            chart,
-            x="Repair recall",
-            y="Region",
-            color="Group",
-            orientation="h",
-            hover_data={"Records": ":,", "Real repairs": True, "Missed repairs": True},
-            labels={"Records": "Pumps"},
-            color_discrete_map={"Selected": NAVY, "Reliable": BLUE, "Too small": GREY},
-            category_orders={"Region": chart["Region"].tolist()[::-1]},
-            range_x=[0, 1],
-        )
-        figure.update_layout(
-            height=600, margin=MARGIN, yaxis_title=None, legend_title=None
-        )
-        st.plotly_chart(figure, width="stretch")
-    with right:
-        st.markdown("#### Seen vs unseen regions")
-        caption("Mean over 5 folds · development pumps only")
-        st.table(results.split_comparison_view(tables["region_comparison"]))
-        box(
-            "🚨 <b>In a region the model has never seen, it finds almost no repairs</b> "
-            f"(recall {seen['repair_recall_mean']:.2f} → "
-            f"{unseen['repair_recall_mean']:.2f}). Use it only where it was trained.",
-            "red",
-        )
-        st.markdown("#### Known vs unknown pump age")
-        st.dataframe(
-            results.group_view(tables["age_groups"], "age")[
-                ["Age", "Records", "Real repairs", "Repair recall"]
-            ]
-            .rename(columns={"Age": "Pump age", "Records": "Pumps"})
-            .round(3),
-            hide_index=True,
-            width="stretch",
-        )
-        _, main_regions, share = results.unknown_age_concentration(
-            tables["region_age_groups"]
-        )
-        box(
-            f"⚠️ <b>Age and region are mixed.</b> {share:.0%} of unknown ages are in "
-            f"{len(main_regions)} regions ({', '.join(main_regions)}), so we cannot "
-            "separate an age effect from a region effect.",
-            "yellow",
-        )
-
-    st.markdown("#### Map: repairs found in each region")
-    view_choice = st.radio(
-        "Show",
-        ["Region seen in training", "Region unseen"],
-        horizontal=True,
-        key="map_view",
-    )
-    column = (
-        "repair_recall_main"
-        if view_choice == "Region seen in training"
-        else "repair_recall_unseen"
-    )
-    recall_map = tables["region_transfer"].merge(
-        map_regions[["region", "latitude", "longitude"]], on="region"
-    )
-    recall_map["Repair recall"] = recall_map[column]
-    st.plotly_chart(
-        tanzania_map(
-            recall_map,
-            colour="Repair recall",
-            size="repair_records",
-            hover={
-                "repair_records": True,
-                "Repair recall": ":.0%",
-                "latitude": False,
-                "longitude": False,
-            },
-            scale="Blues",
-            label="Repair recall",
-            range_color=[0, 0.7],
-        ),
-        width="stretch",
-    )
-    caption(
-        "Bubble size = pumps that really need repair · colour = share of them "
-        "found · same colour scale for both views, so they can be compared"
-    )
-
-    st.markdown("#### Every region, seen vs unseen")
-    long = results.region_transfer_long(tables["region_transfer"])
-    figure = px.scatter(
-        long,
-        x="repair_recall",
-        y="region",
-        color="validation",
-        symbol="validation",
-        hover_data=["real_repairs", "missed_repairs"],
-        color_discrete_map={"Region seen in training": BLUE, "Region unseen": ORANGE},
-        labels={"repair_recall": "Repair recall", "region": "", "validation": ""},
-        range_x=[-0.02, 1],
-    )
-    figure.update_traces(marker={"size": 11})
-    figure.update_layout(height=620, margin=MARGIN, legend={"orientation": "h"})
-    st.plotly_chart(figure, width="stretch")
-    all_regions = tables["region_transfer"]
-    near_zero = all_regions[all_regions["repair_recall_unseen"] <= 0.02]
-    keep = all_regions[all_regions["repair_recall_unseen"] > 0.02].sort_values(
-        "repair_recall_unseen", ascending=False
-    )
-    kept = ", ".join(
-        f"{r} ({v:.0%})" for r, v in zip(keep["region"], keep["repair_recall_unseen"])
-    )
-    box(
-        "<b>Key finding:</b> each row is one region; the gap between the blue dot "
-        "and the orange square is what the model loses when that region is new. "
-        f"In <b>{len(near_zero)} of {len(all_regions)}</b> regions, repair recall "
-        f"drops to 0–2% once the region is unseen. Only {kept} keep some.",
-        "blue",
-    )
-
-
-# ---------------------------------------------------------------------------
-# Tab 3: why this result?
+# Model results, part 3: which columns make the model better?
 # ---------------------------------------------------------------------------
 
 with tab_results:
@@ -1097,7 +1089,7 @@ with tab_results:
                 font={"color": TEAL, "size": 13},
             )
         figure.update_layout(height=380, margin=MARGIN, xaxis_title=None)
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
     with right:
         st.markdown("#### What changed")
         first, last = ladder.iloc[0], ladder.iloc[-1]
@@ -1138,6 +1130,199 @@ with tab_results:
             width="stretch",
         )
 
+# ---------------------------------------------------------------------------
+# Model results, part 4: regions
+# ---------------------------------------------------------------------------
+
+with tab_results:
+    st.divider()
+    st.markdown("### 🗺️ Regions: where does the model work?")
+    explainer(
+        "What is this part showing?",
+        "How repair detection changes by **region**. *Seen* = the region was in "
+        "training (main folds). *Unseen* = the whole region was hidden during "
+        "training (region folds), like using the model in a new area. Regions with "
+        f"{SMALL} are grey: their scores are too uncertain to compare.",
+    )
+    st.markdown(f"### 🎯 Spotlight: {region}")
+    row = transfer.loc[region]
+    g1, g2, g3 = st.columns(3)
+    with g1:
+        plot(
+            gauge(row["repair_recall_main"], "region seen in training", BLUE),
+            width="stretch",
+        )
+    with g2:
+        plot(
+            gauge(row["repair_recall_unseen"], "region unseen", ORANGE),
+            width="stretch",
+        )
+    with g3:
+        st.write("")
+        kpi(
+            st,
+            f"{int(row['repair_records'])}",
+            "Pumps that need repair",
+            f"of {int(row['records']):,} pumps",
+        )
+        st.write("")
+        kpi(
+            st,
+            f"{int(row['missed_repairs_main'])} → {int(row['missed_repairs_unseen'])}",
+            "Missed repairs",
+            "seen → unseen",
+        )
+    if row["too_small"]:
+        box(f"⚠️ <b>{region}</b> has {SMALL}. Do not compare its score.", "yellow")
+
+    st.divider()
+    left, right = st.columns([3, 2])
+    with left:
+        st.markdown("#### How your region compares")
+        caption("Repair recall in seen regions (main folds) · selected region in dark")
+        chart = regions.sort_values("Repair recall").copy()
+        chart["Group"] = [
+            "Selected" if r == region else ("Reliable" if ok else "Too small")
+            for r, ok in zip(chart["Region"], chart["Reliable"])
+        ]
+        figure = px.bar(
+            chart,
+            x="Repair recall",
+            y="Region",
+            color="Group",
+            orientation="h",
+            hover_data={"Records": ":,", "Real repairs": True, "Missed repairs": True},
+            labels={"Records": "Pumps"},
+            color_discrete_map={"Selected": NAVY, "Reliable": BLUE, "Too small": GREY},
+            category_orders={"Region": chart["Region"].tolist()[::-1]},
+            range_x=[0, 1],
+        )
+        figure.update_layout(
+            height=600, margin=MARGIN, yaxis_title=None, legend_title=None
+        )
+        plot(figure, width="stretch")
+    with right:
+        st.markdown("#### Seen vs unseen regions")
+        caption("Mean over 5 folds · development pumps only")
+        st.table(results.split_comparison_view(tables["region_comparison"]))
+        box(
+            "🚨 <b>In a region the model has never seen, it finds almost no repairs</b> "
+            f"(recall {seen['repair_recall_mean']:.2f} → "
+            f"{unseen['repair_recall_mean']:.2f}). Use it only where it was trained.",
+            "red",
+        )
+        st.markdown("#### Known vs unknown pump age")
+        st.dataframe(
+            results.group_view(tables["age_groups"], "age")[
+                ["Age", "Records", "Real repairs", "Repair recall"]
+            ]
+            .rename(columns={"Age": "Pump age", "Records": "Pumps"})
+            .round(3),
+            hide_index=True,
+            width="stretch",
+        )
+        _, main_regions, share = results.unknown_age_concentration(
+            tables["region_age_groups"]
+        )
+        box(
+            f"⚠️ <b>Age and region are mixed.</b> {share:.0%} of unknown ages are in "
+            f"{len(main_regions)} regions ({', '.join(main_regions)}), so we cannot "
+            "separate an age effect from a region effect.",
+            "yellow",
+        )
+
+    st.markdown("#### Where most repairs are missed")
+    caption("Seen regions with enough data · missed repairs over 5 folds")
+    missed = regions[regions["Reliable"]].nlargest(8, "Missed repairs")
+    figure = px.bar(
+        missed.sort_values("Missed repairs"),
+        x="Missed repairs",
+        y="Region",
+        orientation="h",
+        text="Missed repairs",
+        hover_data=["Real repairs", "Repair recall"],
+        color_discrete_sequence=[ORANGE],
+    )
+    figure.update_layout(height=360, margin=MARGIN, yaxis_title=None)
+    plot(figure, width="stretch")
+    box(
+        "Regions with many pumps that need repair also have the most missed "
+        "repairs. These are where the model's misses matter most in numbers.",
+        "blue",
+    )
+
+    st.markdown("#### Map: repairs found in each region")
+    view_choice = st.radio(
+        "Show",
+        ["Region seen in training", "Region unseen"],
+        horizontal=True,
+        key="map_view",
+    )
+    column = (
+        "repair_recall_main"
+        if view_choice == "Region seen in training"
+        else "repair_recall_unseen"
+    )
+    recall_map = tables["region_transfer"].merge(
+        map_regions[["region", "latitude", "longitude"]], on="region"
+    )
+    recall_map["Repair recall"] = recall_map[column]
+    plot(
+        tanzania_map(
+            recall_map,
+            colour="Repair recall",
+            size="repair_records",
+            hover={
+                "repair_records": True,
+                "Repair recall": ":.0%",
+                "latitude": False,
+                "longitude": False,
+            },
+            scale="Blues",
+            label="Repair recall",
+            range_color=[0, 0.7],
+        ),
+        width="stretch",
+    )
+    caption(
+        "Bubble size = pumps that really need repair · colour = share of them "
+        "found · same colour scale for both views, so they can be compared"
+    )
+
+    st.markdown("#### Every region, seen vs unseen")
+    long = results.region_transfer_long(tables["region_transfer"])
+    figure = px.scatter(
+        long,
+        x="repair_recall",
+        y="region",
+        color="validation",
+        symbol="validation",
+        hover_data=["real_repairs", "missed_repairs"],
+        color_discrete_map={"Region seen in training": BLUE, "Region unseen": ORANGE},
+        labels={"repair_recall": "Repair recall", "region": "", "validation": ""},
+        range_x=[-0.02, 1],
+    )
+    figure.update_traces(marker={"size": 11})
+    figure.update_layout(height=620, margin=MARGIN, legend={"orientation": "h"})
+    plot(figure, width="stretch")
+    all_regions = tables["region_transfer"]
+    near_zero = all_regions[all_regions["repair_recall_unseen"] <= 0.02]
+    keep = all_regions[all_regions["repair_recall_unseen"] > 0.02].sort_values(
+        "repair_recall_unseen", ascending=False
+    )
+    kept = ", ".join(
+        f"{r} ({v:.0%})" for r, v in zip(keep["region"], keep["repair_recall_unseen"])
+    )
+    box(
+        "<b>Key finding:</b> each row is one region; the gap between the blue dot "
+        "and the orange square is what the model loses when that region is new. "
+        f"In <b>{len(near_zero)} of {len(all_regions)}</b> regions, repair recall "
+        f"drops to 0–2% once the region is unseen. Only {kept} keep some.",
+        "blue",
+    )
+
+
+with tab_results:
     left, right = st.columns(2)
     with left:
         st.markdown("#### One column alone vs all together (H6)")
@@ -1160,7 +1345,7 @@ with tab_results:
             insidetextanchor="start",
         )
         figure.update_layout(height=260, margin=MARGIN, yaxis_title=None)
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
         box(
             "No single column comes close: the model needs the columns "
             "<b>together</b>. (Waterpoint type alone says 'needs repair' very "
@@ -1189,6 +1374,34 @@ with tab_results:
             "pump condition. A dry pump may be recorded as dry <i>because</i> it "
             "broke, so part of this gain may not be available before a visit.",
             "yellow",
+        )
+
+
+# Model results, last item: technical specifications (collapsed)
+with tab_results:
+    st.divider()
+    settings = data["settings"]
+    model_settings = settings["settings"]["model_settings"]
+    with st.expander("📄 Technical specifications"):
+        box(
+            f"<b>Model:</b> {identity.model_label}, "
+            f"{model_settings['n_estimators']} trees, "
+            f"seed {model_settings['random_state']}<br>"
+            f"<b>Columns:</b> {identity.feature_count} "
+            f"(column set '{identity.features}')<br>"
+            f"<b>Development:</b> {identity.development_records:,} pumps, "
+            f"{identity.folds} folds<br>"
+            f"<b>Holdout:</b> {identity.holdout_records:,} pumps, scored once<br>"
+            f"<b>Saved model:</b> refitted on all {settings['fit_rows']:,} labelled "
+            "pumps after the holdout score<br>"
+            f"<b>Run ID:</b> <code>{identity.run_id}</code><br>"
+            f"<b>scikit-learn:</b> {settings['versions']['scikit_learn']}<br><br>"
+            f"<b>Holdout scores:</b> macro F1 {scores['macro_f1']:.3f} · accuracy "
+            f"{scores['accuracy']:.1%} · repair recall {scores['repair_recall']:.1%} · "
+            f"repair precision {scores['repair_precision']:.1%}<br>"
+            f"<b>Development:</b> macro F1 {seen['macro_f1_mean']:.3f} ± "
+            f"{seen['macro_f1_std']:.3f}",
+            "blue",
         )
 
 
@@ -1242,7 +1455,7 @@ with tab_why:
             yaxis_title=None,
             legend={"orientation": "h", "title": None},
         )
-        st.plotly_chart(figure, width="stretch")
+        plot(figure, width="stretch")
     with right:
         st.markdown("#### How to read this")
         box("🔵 <b>Blue bars:</b> drop in the overall score (macro F1).", "blue")
@@ -1256,9 +1469,6 @@ with tab_why:
             "the model hardly uses it.",
             "green",
         )
-        st.markdown("#### Top groups")
-        top = imp[["Column group", "Macro F1 drop", "Repair recall drop"]].head(5)
-        st.table(top.set_index("Column group").style.format("{:.3f}"))
 
     st.divider()
     st.markdown("### Hypotheses H1–H6: what the evidence says")
@@ -1280,71 +1490,146 @@ with tab_why:
 
 
 # ---------------------------------------------------------------------------
-# Tab 4: maintenance view
+# Tab 4: summary, limitations and recommendations
 # ---------------------------------------------------------------------------
 
-with tab_maint:
+with tab_summary:
     explainer(
         "What is this tab showing?",
-        "What the results could mean for planning pump visits. These are "
-        "**suggestions for discussion**, based on associations in the recorded "
-        "data, not tested interventions.",
+        "**Summary:** the main results in short. **Limitations:** what the results "
+        "cannot show. **Recommendations:** what they could mean for planning pump "
+        "visits. Recommendations are suggestions for discussion, based on "
+        "associations in the recorded data, not tested interventions.",
     )
     _, main_regions, share = results.unknown_age_concentration(
         tables["region_age_groups"]
     )
+    importance_top = results.importance_view(data["importance"]).iloc[0]
+
+    # --- Summary
+    st.markdown("### 📌 Summary")
+    card_grid(
+        [
+            f'<div class="message" style="border-top:6px solid {colour}">'
+            f'<div class="message-number" style="color:{colour}">{number}</div>'
+            f'<div class="message-title">{title}</div><p>{text}</p></div>'
+            for number, title, text, colour in [
+                (
+                    f"{scores['macro_f1']:.2f}",
+                    "The model works overall",
+                    (
+                        f"Macro F1 on {identity.holdout_records:,} holdout pumps, "
+                        f"against {baseline['macro_f1_mean']:.3f} for the baseline."
+                    ),
+                    BLUE,
+                ),
+                (
+                    f"{scores['repair_recall']:.0%}",
+                    "Half of the repairs are found",
+                    (
+                        f"{scores['missed_repairs']} of {scores['repair_support']} "
+                        f"missed; {scores['repair_precision']:.0%} of repair calls right."
+                    ),
+                    "#d99a00",
+                ),
+                (
+                    f"{unseen['repair_recall_mean']:.0%}",
+                    "New regions: almost none",
+                    (
+                        "Repair recall in regions the model has never seen, against "
+                        f"{seen['repair_recall_mean']:.0%} in known regions."
+                    ),
+                    "#b42318",
+                ),
+                (
+                    "#1",
+                    importance_top["Column group"],
+                    (
+                        "The column group the model relies on most "
+                        f"(macro F1 drop {importance_top['Macro F1 drop']:.2f})."
+                    ),
+                    TEAL,
+                ),
+            ]
+        ],
+        4,
+    )
+    st.markdown("#### Hypotheses: what we found")
+    status_cards = []
+    for _, row in results.hypotheses_view().iterrows():
+        background, text = STATUS_COLORS[row["Status"]]
+        status_cards.append(
+            f'<div class="hyp"><span class="pill" style="background:{background};'
+            f'color:{text}">{row["ID"]} · {row["Status"]}</span><br>'
+            f"{row['Hypothesis']}</div>"
+        )
+    card_grid(status_cards, 3)
+    caption("Evidence for each one: tab 'What the model relies on'")
+
+    # --- Limitations
+    st.markdown("### ⚠️ Limitations")
+    box(
+        "<ul style='margin:0'>"
+        "<li>Labels are <b>one recorded visit</b> per pump (2002–2013), not its "
+        "history; results may not describe pumps today.</li>"
+        "<li>About <b>half of the repairs are missed</b>, and most repair calls "
+        "are wrong.</li>"
+        "<li>The model <b>does not transfer to new regions</b>.</li>"
+        f"<li><b>Age is unknown for whole regions</b> ({share:.0%} of unknown ages "
+        f"in {len(main_regions)} regions), so age and region cannot be separated."
+        "</li>"
+        "<li><b>Water quantity is recorded at the same visit</b> as the condition, "
+        "so it may not be known in advance (possible leakage, not proven).</li>"
+        "<li>The folds keep identical records apart, but not nearby pumps: part of "
+        "the location gain may come from neighbours looking alike.</li>"
+        "<li>Default settings, <b>no tuning</b>; Gradient Boosting was planned but "
+        "not tested. Importance is for one model type only.</li>"
+        "<li>All results are <b>associations</b>, not causes and not forecasts of "
+        "failures.</li></ul>",
+        "yellow",
+    )
+    box(
+        "❌ <b>Not intended for:</b> new regions, automatic repair orders, or "
+        "forecasting when a pump will fail.",
+        "red",
+    )
+
+    # --- Recommendations
+    st.markdown("### ✅ Recommendations")
     low = regions[regions["Reliable"]].nsmallest(3, "Repair recall")["Region"]
-    left, right = st.columns([3, 2])
-    with left:
-        st.markdown("#### Recommendations")
-        st.table(
-            pd.DataFrame(
-                [
-                    {
-                        "Recommendation": "🔎 Use it to rank, not to decide",
-                        "Why": "Many repair predictions are wrong",
-                        "Evidence": f"precision {scores['repair_precision']:.0%}",
-                    },
-                    {
-                        "Recommendation": "🗓️ Keep regular visits",
-                        "Why": "About half of real repairs are missed",
-                        "Evidence": f"{scores['missed_repairs']} of "
-                        f"{scores['repair_support']} missed",
-                    },
-                    {
-                        "Recommendation": "📍 Only use it in known regions",
-                        "Why": "New regions: almost no repairs found",
-                        "Evidence": f"recall {unseen['repair_recall_mean']:.2f} unseen",
-                    },
-                    {
-                        "Recommendation": "⚠️ Watch low-recall regions",
-                        "Why": "A good overall score can hide weak repair detection",
-                        "Evidence": ", ".join(low),
-                    },
-                    {
-                        "Recommendation": "📝 Record age and water before failures",
-                        "Why": "Age is missing by region; quantity is recorded at the visit",
-                        "Evidence": f"{share:.0%} of unknown ages in "
-                        f"{len(main_regions)} regions",
-                    },
-                ]
-            ).set_index("Recommendation")
-        )
-    with right:
-        st.markdown("#### Where most repairs are missed")
-        caption("Seen regions with enough data · missed repairs over 5 folds")
-        missed = regions[regions["Reliable"]].nlargest(8, "Missed repairs")
-        figure = px.bar(
-            missed.sort_values("Missed repairs"),
-            x="Missed repairs",
-            y="Region",
-            orientation="h",
-            text="Missed repairs",
-            hover_data=["Real repairs", "Repair recall"],
-            color_discrete_sequence=[ORANGE],
-        )
-        figure.update_layout(height=360, margin=MARGIN, yaxis_title=None)
-        st.plotly_chart(figure, width="stretch")
+    st.table(
+        pd.DataFrame(
+            [
+                {
+                    "Recommendation": "🔎 Use it to rank, not to decide",
+                    "Why": "Many repair predictions are wrong",
+                    "Evidence": f"precision {scores['repair_precision']:.0%}",
+                },
+                {
+                    "Recommendation": "🗓️ Keep regular visits",
+                    "Why": "About half of real repairs are missed",
+                    "Evidence": f"{scores['missed_repairs']} of "
+                    f"{scores['repair_support']} missed",
+                },
+                {
+                    "Recommendation": "📍 Only use it in known regions",
+                    "Why": "New regions: almost no repairs found",
+                    "Evidence": f"recall {unseen['repair_recall_mean']:.2f} unseen",
+                },
+                {
+                    "Recommendation": "⚠️ Watch low-recall regions",
+                    "Why": "A good overall score can hide weak repair detection",
+                    "Evidence": ", ".join(low),
+                },
+                {
+                    "Recommendation": "📝 Record age and water before failures",
+                    "Why": "Age is missing by region; quantity is recorded at the visit",
+                    "Evidence": f"{share:.0%} of unknown ages in "
+                    f"{len(main_regions)} regions",
+                },
+            ]
+        ).set_index("Recommendation")
+    )
     box(
         "✅ <b>Good use:</b> choose which pumps to <b>check first</b> in regions the "
         "model already knows.",
@@ -1352,79 +1637,11 @@ with tab_maint:
     )
     box(f"⚠️ {QUANTITY_CAVEAT}", "yellow")
     box(
-        "❌ <b>Not for:</b> sending repair orders without a check, new regions, or "
-        "predicting when a pump will fail.",
-        "red",
+        "🔁 <b>Alternative:</b> if false repair alarms are judged more costly than "
+        "missed repairs, plain Random Forest on the same columns has almost the "
+        "same macro F1 (0.678) with fewer false alarms.",
+        "blue",
     )
-
-
-# ---------------------------------------------------------------------------
-# Tab 5: about this model
-# ---------------------------------------------------------------------------
-
-with tab_about:
-    settings = data["settings"]
-    model_settings = settings["settings"]["model_settings"]
-    explainer(
-        "What is this model and how was it built?",
-        f"A **{identity.model_label}** trained in Sprint 2 on Tanzanian waterpoint "
-        "records (Taarifa / Ministry of Water, via the DrivenData competition 'Pump "
-        "it Up'). Five models were compared on the same folds; this one was chosen "
-        "because it finds more pumps that need repair. The holdout was scored "
-        "once, after the choice.",
-    )
-    left, right = st.columns(2)
-    with left:
-        st.markdown("#### 📄 Technical specifications")
-        box(
-            f"<b>Model:</b> {identity.model_label}, "
-            f"{model_settings['n_estimators']} trees, "
-            f"seed {model_settings['random_state']}<br>"
-            f"<b>Columns:</b> {identity.feature_count} "
-            f"(column set '{identity.features}')<br>"
-            f"<b>Development:</b> {identity.development_records:,} pumps, "
-            f"{identity.folds} folds<br>"
-            f"<b>Holdout:</b> {identity.holdout_records:,} pumps, scored once<br>"
-            f"<b>Saved model:</b> refitted on all {settings['fit_rows']:,} labelled "
-            "pumps after the holdout score<br>"
-            f"<b>Run ID:</b> <code>{identity.run_id}</code><br>"
-            f"<b>scikit-learn:</b> {settings['versions']['scikit_learn']}<br><br>"
-            f"<b>Holdout scores:</b> macro F1 {scores['macro_f1']:.3f} · accuracy "
-            f"{scores['accuracy']:.1%} · repair recall {scores['repair_recall']:.1%} · "
-            f"repair precision {scores['repair_precision']:.1%}<br>"
-            f"<b>Development:</b> macro F1 {seen['macro_f1_mean']:.3f} ± "
-            f"{seen['macro_f1_std']:.3f}",
-            "blue",
-        )
-    with right:
-        st.markdown("#### ⚖️ Usage guidelines")
-        box(
-            "✅ <b>Intended use:</b> ranking which pumps to inspect first, in regions "
-            "already in the data; understanding which information the model uses. "
-            + QUANTITY_CAVEAT,
-            "green",
-        )
-        box(
-            "❌ <b>Not intended for:</b> new regions, automatic repair orders, or "
-            "forecasting when a pump will fail.",
-            "red",
-        )
-        box(
-            "⚠️ <b>Limitations:</b> labels are one recorded visit (2002–2013); about "
-            "half of repairs are missed; age is unknown for whole regions; water "
-            "quantity is recorded at the same visit; the folds keep identical "
-            "records apart but not nearby pumps, so part of the location gain may "
-            "come from neighbours looking alike; default settings, no tuning; "
-            "results are associations.",
-            "yellow",
-        )
-        box(
-            "🔁 <b>Alternatives:</b> if false repair alarms are judged more costly "
-            "than missed repairs, plain Random Forest on the same columns has almost "
-            "the same macro F1 (0.678) with fewer false alarms. Gradient Boosting "
-            "was planned but not tested.",
-            "blue",
-        )
 
 
 # ---------------------------------------------------------------------------
