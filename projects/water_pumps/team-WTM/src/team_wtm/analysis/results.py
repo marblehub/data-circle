@@ -49,7 +49,7 @@ class ModelIdentity:
     def caption(self, split="5-fold development cross-validation"):
         return (
             f"Model run {self.run_id} · {self.model_label} · "
-            f"column set `{self.features}` ({self.feature_count} columns) · "
+            f"feature set `{self.features}` ({self.feature_count} features) · "
             f"{split} on {self.development_records:,} records"
         )
 
@@ -88,7 +88,7 @@ def model_comparison_view(table):
     view = pd.DataFrame(
         {
             "Model": table["model"].map(MODEL_LABELS).fillna(table["model"]),
-            "Columns": table["features"],
+            "Features": table["features"],
             "Macro F1": table["macro_f1_mean"],
             "Macro F1 std": table["macro_f1_std"],
             "Accuracy": table["accuracy_mean"],
@@ -295,8 +295,8 @@ def importance_view(table):
     """Readable importance table, largest macro F1 drop first."""
     view = pd.DataFrame(
         {
-            "Column group": table["group"].map(GROUP_LABELS).fillna(table["group"]),
-            "Columns": table["columns"],
+            "Feature group": table["group"].map(GROUP_LABELS).fillna(table["group"]),
+            "Features": table["columns"],
             "Macro F1 drop": table["macro_f1_drop_mean"],
             "Macro F1 drop std": table["macro_f1_drop_std"],
             "Repair recall drop": table["repair_recall_drop_mean"],
@@ -439,15 +439,15 @@ def read_overview(folder=OVERVIEW_DIR):
 # ---------------------------------------------------------------------------
 
 LADDER_STEPS = [
-    ("base", "13 base columns", "start"),
-    ("base_age", "+ pump age", "2 columns"),
-    ("base_age_missing", "+ missing-value flags", "3 columns"),
-    ("full", "+ location", "4 columns"),
+    ("base", "13 base features", "start"),
+    ("base_age", "+ pump age", "2 features"),
+    ("base_age_missing", "+ missing-value flags", "3 features"),
+    ("full", "+ location", "4 features"),
 ]
 SINGLE_LABELS = {
     "single_waterpoint_type": "Waterpoint type only",
     "single_quantity": "Water quantity only",
-    "full": "All 22 columns",
+    "full": "All 22 features",
 }
 H6_FILE = SETTINGS.report_dir / "feature_checks" / "pm3_h6_comparison_table.csv"
 
@@ -499,11 +499,11 @@ def read_single_columns(manifest=MANIFEST, path=H6_FILE):
     """One column alone vs all columns (H6)."""
     table = _read_h6(manifest, path)
     view = table[table["features"].isin(SINGLE_LABELS)].copy()
-    view["Columns"] = view["features"].map(SINGLE_LABELS)
+    view["Features"] = view["features"].map(SINGLE_LABELS)
     order = list(SINGLE_LABELS.values())
-    view["Columns"] = pd.Categorical(view["Columns"], order, ordered=True)
-    return view.sort_values("Columns")[
-        ["Columns", "macro_f1_mean", "macro_f1_std", "repair_recall_mean"]
+    view["Features"] = pd.Categorical(view["Features"], order, ordered=True)
+    return view.sort_values("Features")[
+        ["Features", "macro_f1_mean", "macro_f1_std", "repair_recall_mean"]
     ].rename(
         columns={
             "macro_f1_mean": "Macro F1",
@@ -515,27 +515,27 @@ def read_single_columns(manifest=MANIFEST, path=H6_FILE):
 
 # Column sets the dashboard can switch between: key, label, what is in it.
 COLUMN_SETS = [
-    ("full", "All 22 columns (final model)", "Everything the final model uses."),
+    ("full", "All 22 features (final model)", "Everything the final model uses."),
     (
         "full_no_quantity",
         "All except water quantity",
-        "The final columns without the two water-quantity columns.",
+        "The final features without the two water-quantity features.",
     ),
     (
         "base_age_missing",
         "Base + age + missing-value flags",
-        "13 base columns, pump age, and flags for missing or unusable values.",
+        "13 base features, pump age, and flags for missing or unusable values.",
     ),
-    ("base_age", "Base + pump age", "13 base columns plus pump age."),
+    ("base_age", "Base + pump age", "13 base features plus pump age."),
     (
         "base",
-        "13 base columns",
+        "13 base features",
         (
             "Pump technology, water source and quality, quantity, management, "
             "payment, permit, public meetings, population and elevation."
         ),
     ),
-    ("single_quantity", "Water quantity only", "Only the two quantity columns."),
+    ("single_quantity", "Water quantity only", "Only the two quantity features."),
     ("single_waterpoint_type", "Waterpoint type only", "Only the waterpoint type."),
 ]
 
@@ -560,7 +560,7 @@ def column_set_scores(manifest=MANIFEST):
     rows = table.set_index("features")
     missing = [key for key, _, _ in COLUMN_SETS if key not in rows.index]
     if missing:
-        raise ValueError(f"Column set scores are missing: {missing}")
+        raise ValueError(f"Feature set scores are missing: {missing}")
     view = rows.loc[[key for key, _, _ in COLUMN_SETS]].reset_index()
     view.insert(1, "label", [label for _, label, _ in COLUMN_SETS])
     view.insert(2, "contents", [text for _, _, text in COLUMN_SETS])

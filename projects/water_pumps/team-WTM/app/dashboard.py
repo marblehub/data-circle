@@ -52,6 +52,11 @@ st.set_page_config(page_title="PumpWatch", page_icon="💧", layout="wide")
 st.markdown(
     f"""
 <style>
+html {{ font-size: 18px; }}
+.box, .caption,
+[data-testid="stMarkdownContainer"] > p,
+[data-testid="stMarkdownContainer"] > ul,
+[data-testid="stMarkdownContainer"] > ol {{ max-width: 900px; }}
 [data-testid="stSidebar"] {{ background: {NAVY}; }}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] *,
 [data-testid="stSidebar"] h2 {{ color: #e6edf5; }}
@@ -123,6 +128,13 @@ st.markdown(
 .flow-step b {{ background: {BLUE}; color: white; border-radius: 999px;
   padding: 0.1rem 0.55rem; font-size: 0.9rem; flex-shrink: 0; }}
 .arrow {{ color: {MUTED}; font-size: 1.1rem; align-self: center; }}
+.member {{ background: #f6f8fb; border: 1px solid #e4e7ec; border-radius: 12px;
+  padding: 1.3rem 1.4rem; display: flex; align-items: center; gap: 1.1rem; }}
+.member h4 {{ margin: 0 0 0.3rem; color: {INK}; font-size: 1.25rem; padding: 0; }}
+.member a {{ color: {BLUE}; font-size: 1rem; }}
+.avatar {{ width: 3.2rem; height: 3.2rem; border-radius: 999px; background: {BLUE};
+  color: white; font-size: 1.4rem; font-weight: 800; display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0; }}
 .caption {{ font-size: 0.8rem; color: {MUTED}; font-style: italic; }}
 </style>
 """,
@@ -206,6 +218,7 @@ PLOT_CONFIG = {
 
 def plot(figure, **kwargs):
     """Show a plotly chart; its download button saves a 300 dpi PNG."""
+    figure.update_layout(font={"size": 16})
     st.plotly_chart(figure, config=PLOT_CONFIG, **kwargs)
 
 
@@ -223,6 +236,13 @@ def card_grid(cards, columns):
     )
 
 
+def stack(spec):
+    """Like st.columns, but one item per row (team feedback: bigger and easier
+    to follow when presenting). Takes the same argument as st.columns."""
+    count = spec if isinstance(spec, int) else len(spec)
+    return [st.container() for _ in range(count)]
+
+
 def caption(text):
     text = text.replace("`", "")
     st.markdown(f'<div class="caption">{text}</div>', unsafe_allow_html=True)
@@ -233,7 +253,7 @@ def gauge(value, title, colour):
         go.Indicator(
             mode="gauge",
             value=value * 100,
-            title={"text": title, "font": {"size": 14, "color": MUTED}},
+            title={"text": title, "font": {"size": 17, "color": MUTED}},
             gauge={
                 "axis": {"range": [0, 100], "tickcolor": MUTED},
                 "bar": {"color": colour, "thickness": 0.3},
@@ -251,7 +271,7 @@ def gauge(value, title, colour):
         yanchor="bottom",
         text=f"{value:.1%}" if value else "0%",
         showarrow=False,
-        font={"size": 40, "color": colour},
+        font={"size": 46, "color": colour},
     )
     figure.update_layout(height=230, margin={"l": 35, "r": 35, "t": 50, "b": 0})
     return figure
@@ -280,7 +300,7 @@ def tanzania_map(table, colour, size, hover, scale, label, range_color=None):
     )
     figure.update_traces(
         textposition="top center",
-        textfont={"size": 10, "color": INK},
+        textfont={"size": 13, "color": INK},
         marker={"line": {"width": 1, "color": "white"}},
     )
     figure.update_geos(
@@ -330,7 +350,7 @@ with st.sidebar:
     )
     st.markdown(
         f'<div class="side-card">{identity.model_label}<br>'
-        f"Column set <b>{identity.features}</b> ({identity.feature_count} columns)<br>"
+        f"Feature set <b>{identity.features}</b> ({identity.feature_count} features)<br>"
         f"Run <code>{identity.run_id}</code><br>"
         f"{identity.development_records:,} development · "
         f"{identity.holdout_records:,} holdout pumps</div>",
@@ -368,6 +388,7 @@ st.markdown(
     tab_results,
     tab_summary,
     tab_terms,
+    tab_team,
 ) = st.tabs(
     [
         "🏠 Overview",
@@ -375,6 +396,7 @@ st.markdown(
         "📊 Model results",
         "📝 Summary & recommendations",
         "📚 Glossary",
+        "👥 About us",
     ]
 )
 
@@ -461,9 +483,9 @@ with tab_home:
     st.markdown("### ⚙️ Modelling approach")
     steps = [
         "Hold out 20%",
-        "5-fold training",
+        "5-fold cross-validation",
         "Compare 5 models",
-        "Test columns",
+        "Test features",
         "Choose & score",
         "Check & explain",
     ]
@@ -480,19 +502,19 @@ with tab_home:
         st.markdown(
             f"1. **Hold out 20%:** {identity.holdout_records:,} pumps are kept aside "
             "and scored only once, at the very end.\n"
-            f"2. **5-fold training:** {identity.development_records:,} development "
+            f"2. **5-fold cross-validation:** {identity.development_records:,} development "
             "pumps in 5 folds; identical records stay in the same fold. Cleaning and "
             "encoding are learned on each fold's training part only.\n"
             "3. **Compare 5 models:** majority baseline, Logistic Regression and "
             "Random Forest, each with and without balanced class weights. Main "
             "score: macro F1, plus repair recall and precision.\n"
-            "4. **Test columns:** add column groups step by step (age, missing-value "
-            "flags, location), check water quantity, and compare one column with "
-            "all columns (H6).\n"
-            f"5. **Choose & score:** {identity.model_label} on 22 columns; "
+            "4. **Test features:** add feature groups step by step (age, missing-value "
+            "flags, location), check water quantity, and compare one feature with "
+            "all features (H6).\n"
+            f"5. **Choose & score:** {identity.model_label} on 22 features; "
             "then the holdout is scored once.\n"
             "6. **Check & explain:** validate in regions the model has "
-            "never seen, and measure which column groups it relies on."
+            "never seen, and measure which feature groups it relies on."
         )
 
     # --- 6. Results in short
@@ -548,7 +570,7 @@ with tab_home:
         )
         for _, row in top.iterrows():
             st.markdown(
-                f'<div class="rank"><b>{row["Column group"]}</b>'
+                f'<div class="rank"><b>{row["Feature group"]}</b>'
                 f"<span>repairs found drop {row['Repair recall drop']:.2f} · "
                 f"macro F1 drop {row['Macro F1 drop']:.2f}</span></div>",
                 unsafe_allow_html=True,
@@ -652,7 +674,7 @@ with tab_data:
         )
         plot(figure, width="stretch")
 
-    left, right = st.columns([3, 2])
+    left, right = stack([3, 2])
     with left:
         st.markdown("#### Where the pumps are")
         choice = st.radio(
@@ -717,10 +739,12 @@ with tab_data:
             category_orders={"value": order},
             range_x=[0, 1],
         )
+        # Bigger chart: about 110 px per group, at least 620 px.
         figure.update_layout(
-            height=460,
+            height=max(620, 110 * len(order)),
             margin=MARGIN,
-            legend={"orientation": "h", "y": -0.15},
+            bargap=0.25,
+            legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 0},
             xaxis_tickformat=".0%",
         )
         plot(figure, width="stretch")
@@ -752,19 +776,19 @@ with tab_results:
         "What is this tab showing?",
         "**1. The final model:** its scores on the **holdout**, pumps kept aside "
         "and scored once, after the model was chosen.\n\n"
-        "**2. Which columns make the model better:** the same model trained with "
-        "more and more columns; location adds the most.\n\n"
+        "**2. Which features make the model better:** the same model trained with "
+        "more and more features; location adds the most.\n\n"
         "**3. Regions:** so where does the model work? Known regions vs regions "
         "it has never seen.\n\n"
-        "**4. More column checks:** one column alone vs all (H6), with and "
+        "**4. More feature checks:** one feature alone vs all (H6), with and "
         "without water quantity (H3).\n\n"
-        "**5. What the model relies on:** which column groups it needs most "
+        "**5. What the model relies on:** which feature groups it needs most "
         "(permutation importance).\n\n"
         "**6. Technical specifications** (at the bottom). See the Glossary tab "
         "for any term.",
     )
 
-    st.markdown(f"### The final model: {identity.model_label}, all 22 columns")
+    st.markdown(f"### The final model: {identity.model_label}, all 22 features")
     caption(f"Holdout: {identity.holdout_records:,} pumps kept aside, scored once")
     k1, k2, k3, k4 = st.columns(4)
     kpi(
@@ -788,7 +812,7 @@ with tab_results:
     )
     st.write("")
 
-    left, right = st.columns([2, 3])
+    left, right = stack([2, 3])
     with left:
         st.markdown("#### Share of real repairs found")
         caption("Holdout pumps that really need repair, found by the model")
@@ -826,10 +850,10 @@ with tab_results:
         plot(figure, width="stretch")
 
     st.divider()
-    left, right = st.columns(2)
+    left, right = stack(2)
     with left:
         st.markdown("#### Which model works best?")
-        caption(f"Macro F1 over {identity.folds} development folds, 13 base columns")
+        caption(f"Macro F1 over {identity.folds} development folds, 13 base features")
         view = results.model_comparison_view(tables["model_comparison"])
         figure = px.bar(
             view.sort_values("Macro F1"),
@@ -856,7 +880,8 @@ with tab_results:
             color_continuous_scale=BLUE_SCALE,
             labels={"x": "Predicted", "y": "Real", "color": "Pumps"},
         )
-        figure.update_layout(height=320, margin=MARGIN, coloraxis_showscale=False)
+        figure.update_traces(textfont={"size": 24})
+        figure.update_layout(height=560, margin=MARGIN, coloraxis_showscale=False)
         plot(figure, width="stretch")
         matrix = scores["confusion_matrix"]
         correct = sum(matrix[i][i] for i in range(3))
@@ -878,18 +903,18 @@ with tab_results:
 
 with tab_results:
     st.divider()
-    st.markdown("### Which columns make the model better?")
+    st.markdown("### Which features make the model better?")
     explainer(
         "How was this tested?",
         "The **same model** (balanced Random Forest) was trained again with "
-        "different column sets, on the **same 5 development folds**. Only the "
-        "columns change, so any difference in score comes from the columns. "
+        "different feature sets, on the **same 5 development folds**. Only the "
+        "features change, so any difference in score comes from the features. "
         "The holdout is not used.",
     )
     ladder = results.ladder_view(tables["feature_groups"])
-    left, right = st.columns([3, 2])
+    left, right = stack([3, 2])
     with left:
-        st.markdown("#### Adding columns step by step")
+        st.markdown("#### Adding features step by step")
         caption(
             f"{identity.model_label} · macro F1 mean ± std over "
             f"{identity.folds} development folds"
@@ -918,7 +943,7 @@ with tab_results:
                 y=row["Macro F1"] + row["Macro F1 std"] + 0.006,
                 text=f"+{row['Gain']:.3f}",
                 showarrow=False,
-                font={"color": TEAL, "size": 13},
+                font={"color": TEAL, "size": 16},
             )
         figure.update_layout(height=380, margin=MARGIN, xaxis_title=None)
         plot(figure, width="stretch")
@@ -1008,7 +1033,7 @@ with tab_results:
         box(f"⚠️ <b>{region}</b> has {SMALL}. Do not compare its score.", "yellow")
 
     st.divider()
-    left, right = st.columns([3, 2])
+    left, right = stack([3, 2])
     with left:
         st.markdown("#### How your region compares")
         caption("Repair recall in seen regions (main folds) · selected region in dark")
@@ -1034,35 +1059,12 @@ with tab_results:
         )
         plot(figure, width="stretch")
     with right:
-        st.markdown("#### Seen vs unseen regions")
-        caption("Mean over 5 folds · development pumps only")
-        st.table(results.split_comparison_view(tables["region_comparison"]))
         box(
             "🚨 <b>In a region the model has never seen, it finds almost no repairs</b> "
             f"(recall {seen['repair_recall_mean']:.2f} → "
             f"{unseen['repair_recall_mean']:.2f}). Use it only where it was trained.",
             "red",
         )
-        st.markdown("#### Known vs unknown pump age")
-        st.dataframe(
-            results.group_view(tables["age_groups"], "age")[
-                ["Age", "Records", "Real repairs", "Repair recall"]
-            ]
-            .rename(columns={"Age": "Pump age", "Records": "Pumps"})
-            .round(3),
-            hide_index=True,
-            width="stretch",
-        )
-        _, main_regions, share = results.unknown_age_concentration(
-            tables["region_age_groups"]
-        )
-        box(
-            f"⚠️ <b>Age and region are mixed.</b> {share:.0%} of unknown ages are in "
-            f"{len(main_regions)} regions ({', '.join(main_regions)}), so we cannot "
-            "separate an age effect from a region effect.",
-            "yellow",
-        )
-
     st.markdown("#### Where most repairs are missed")
     caption("Seen regions with enough data · missed repairs over 5 folds")
     missed = regions[regions["Reliable"]].nlargest(8, "Missed repairs")
@@ -1152,21 +1154,44 @@ with tab_results:
         f"drops to 0–2% once the region is unseen. Only {kept} keep some.",
         "blue",
     )
+    # Team feedback: the table repeats the dot chart above, so it is closed.
+    with st.expander("📋 Seen vs unseen regions: the numbers"):
+        caption("Mean over 5 folds · development pumps only")
+        st.table(results.split_comparison_view(tables["region_comparison"]))
+    with st.expander("🕰️ Known vs unknown pump age"):
+        st.dataframe(
+            results.group_view(tables["age_groups"], "age")[
+                ["Age", "Records", "Real repairs", "Repair recall"]
+            ]
+            .rename(columns={"Age": "Pump age", "Records": "Pumps"})
+            .round(3),
+            hide_index=True,
+            width="stretch",
+        )
+        _, main_regions, share = results.unknown_age_concentration(
+            tables["region_age_groups"]
+        )
+        box(
+            f"⚠️ <b>Age and region are mixed.</b> {share:.0%} of unknown ages are in "
+            f"{len(main_regions)} regions ({', '.join(main_regions)}), so we cannot "
+            "separate an age effect from a region effect.",
+            "yellow",
+        )
 
 
 # Model results, part 3: more column checks (H6, quantity)
 with tab_results:
     st.divider()
-    st.markdown("### More column checks")
-    left, right = st.columns(2)
+    st.markdown("### More feature checks")
+    left, right = stack(2)
     with left:
-        st.markdown("#### One column alone vs all together (H6)")
+        st.markdown("#### One feature alone vs all together (H6)")
         caption("Same model and folds · macro F1 mean over 5 folds")
         single = results.read_single_columns()
         figure = px.bar(
             single,
             x="Macro F1",
-            y="Columns",
+            y="Features",
             orientation="h",
             error_x="Macro F1 std",
             text="Macro F1",
@@ -1182,7 +1207,7 @@ with tab_results:
         figure.update_layout(height=260, margin=MARGIN, yaxis_title=None)
         plot(figure, width="stretch")
         box(
-            "No single column comes close: the model needs the columns "
+            "No single feature comes close: the model needs the features "
             "<b>together</b>. (Waterpoint type alone says 'needs repair' very "
             f"often, so it finds {single['Repair recall'].iloc[0]:.0%} of repairs "
             "but gets most other pumps wrong.)",
@@ -1196,7 +1221,7 @@ with tab_results:
         with_q = quantity.loc["full"]
         without_q = quantity.loc["full_no_quantity"]
         q1, q2 = st.columns(2)
-        kpi(q1, f"{with_q['macro_f1_mean']:.3f}", "With quantity", "all 22 columns")
+        kpi(q1, f"{with_q['macro_f1_mean']:.3f}", "With quantity", "all 22 features")
         kpi(
             q2,
             f"{without_q['macro_f1_mean']:.3f}",
@@ -1222,41 +1247,41 @@ with tab_results:
         "What is grouped permutation importance and why does it matter?",
         "It shows **which information the model relies on**.\n\n"
         "- For each of the 5 folds, the model is trained **without** that fold.\n"
-        "- On that fold, all columns of **one group** (for example all location "
-        "columns) are **shuffled together**, so they become random.\n"
+        "- On that fold, all features of **one group** (for example all location "
+        "features) are **shuffled together**, so they become random.\n"
         "- The **drop in score** shows how much the model needed that group.\n"
-        "- Groups are shuffled together because related columns (region and "
+        "- Groups are shuffled together because related features (region and "
         "coordinates) share information.\n\n"
         "It explains the **model**, not the real world: a big drop is not a cause "
         "of pump failure.",
     )
-    left, right = st.columns([3, 2])
+    left, right = stack([3, 2])
     with left:
-        st.markdown("#### Drop in score when a column group is shuffled")
+        st.markdown("#### Drop in score when a feature group is shuffled")
         caption(
             f"{description['folds']} development folds · {sum(per_fold):,} test pumps · "
             f"{description['repeats_per_group_and_fold']} shuffles per group and fold"
         )
         imp = results.importance_view(data["importance"])
         long = imp.melt(
-            id_vars="Column group",
+            id_vars="Feature group",
             value_vars=["Macro F1 drop", "Repair recall drop"],
             var_name="Score",
             value_name="Drop",
         )
         long["std"] = imp.melt(
-            id_vars="Column group",
+            id_vars="Feature group",
             value_vars=["Macro F1 drop std", "Repair recall drop std"],
         )["value"].to_numpy()
         figure = px.bar(
             long,
             x="Drop",
-            y="Column group",
+            y="Feature group",
             color="Score",
             error_x="std",
             barmode="group",
             orientation="h",
-            category_orders={"Column group": imp["Column group"].tolist()},
+            category_orders={"Feature group": imp["Feature group"].tolist()},
             color_discrete_map={"Macro F1 drop": BLUE, "Repair recall drop": ORANGE},
         )
         figure.update_layout(
@@ -1291,8 +1316,8 @@ with tab_results:
             f"<b>Model:</b> {identity.model_label}, "
             f"{model_settings['n_estimators']} trees, "
             f"seed {model_settings['random_state']}<br>"
-            f"<b>Columns:</b> {identity.feature_count} "
-            f"(column set '{identity.features}')<br>"
+            f"<b>Features:</b> {identity.feature_count} "
+            f"(feature set '{identity.features}')<br>"
             f"<b>Development:</b> {identity.development_records:,} pumps, "
             f"{identity.folds} folds<br>"
             f"<b>Holdout:</b> {identity.holdout_records:,} pumps, scored once<br>"
@@ -1363,9 +1388,9 @@ with tab_summary:
                 ),
                 (
                     "#1",
-                    importance_top["Column group"],
+                    importance_top["Feature group"],
                     (
-                        "The column group the model relies on most "
+                        "The feature group the model relies on most "
                         f"(macro F1 drop {importance_top['Macro F1 drop']:.2f})."
                     ),
                     TEAL,
@@ -1463,7 +1488,7 @@ with tab_summary:
     box(f"⚠️ {QUANTITY_CAVEAT}", "yellow")
     box(
         "🔁 <b>Alternative:</b> if false repair alarms are judged more costly than "
-        "missed repairs, plain Random Forest on the same columns has almost the "
+        "missed repairs, plain Random Forest on the same features has almost the "
         "same macro F1 (0.678) with fewer false alarms.",
         "blue",
     )
@@ -1496,6 +1521,28 @@ with tab_terms:
             f'<div class="ours">📌 <b>In our project:</b> {term["example"]}</div>'
             "</div>"
             for term in terms
+        ],
+        2,
+    )
+
+
+# Team
+TEAM = [
+    ("Tayaphon Rodsai", "TayaphonRodsai"),
+    ("Tahereh Hatami", "TaherehHatami"),
+    ("Morenike Adesina", "Morisade"),
+    ("Whyte Goodfriend", "marblehub"),
+]
+
+with tab_team:
+    st.markdown("### 👥 Team members")
+    card_grid(
+        [
+            f'<div class="member"><div class="avatar">{name[0]}</div>'
+            f"<div><h4>{name}</h4>"
+            f'<a href="https://github.com/{handle}" target="_blank">'
+            f"github.com/{handle}</a></div></div>"
+            for name, handle in TEAM
         ],
         2,
     )

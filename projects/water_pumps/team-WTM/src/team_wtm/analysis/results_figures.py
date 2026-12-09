@@ -26,7 +26,7 @@ NOTE = "Associations in the recorded data, not causes or forecasts of failures."
 def _identity_line(identity):
     return (
         f"Model run {identity.run_id} · {identity.model_label} · "
-        f"column set '{identity.features}' ({identity.feature_count} columns)"
+        f"feature set '{identity.features}' ({identity.feature_count} features)"
     )
 
 

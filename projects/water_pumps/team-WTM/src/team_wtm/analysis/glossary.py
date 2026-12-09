@@ -184,31 +184,31 @@ def glossary_terms(manifest=results.MANIFEST):
             "meaning": "Many decision trees, each trained on a random sample. "
             "Every tree votes; the majority wins.",
             "example": f"Our selected model: {ident.model_label}, "
-            f"{ident.feature_count} columns.",
+            f"{ident.feature_count} features.",
         },
         {
             "term": "Logistic Regression",
             "category": MODEL,
             "meaning": "A simpler model that adds up weighted inputs to score "
             "each condition. Used as a comparison.",
-            "example": "Compared with Random Forest on the same 13 base columns.",
+            "example": "Compared with Random Forest on the same 13 base features.",
         },
         {
             "term": "Balanced class weights",
             "category": MODEL,
             "meaning": "Mistakes on rare conditions count more during training, so "
             "the model pays more attention to them.",
-            "example": "On the same columns, repair recall "
+            "example": "On the same features, repair recall "
             f"{f['plain_full']['repair_recall_mean']:.0%} without balancing and "
             f"{f['balanced_full']['repair_recall_mean']:.0%} with it, but precision "
             f"falls from {f['plain_full']['repair_precision_mean']:.0%} to "
             f"{f['balanced_full']['repair_precision_mean']:.0%}.",
         },
         {
-            "term": "Column set",
+            "term": "Feature set",
             "category": MODEL,
-            "meaning": "The list of input columns a model may use.",
-            "example": f"'base' has 13 columns; '{ident.features}' has "
+            "meaning": "The list of input features a model may use.",
+            "example": f"'base' has 13 features; '{ident.features}' has "
             f"{ident.feature_count} (adds age, missing-value flags and location).",
         },
         {
@@ -223,7 +223,7 @@ def glossary_terms(manifest=results.MANIFEST):
         {
             "term": "Grouped permutation importance",
             "category": EXPLAINING,
-            "meaning": "Shuffle all columns of one group on test pumps and measure "
+            "meaning": "Shuffle all features of one group on test pumps and measure "
             "how much the score drops. A big drop = the model relies on the group.",
             "example": f"Largest: {results.GROUP_LABELS.get(top['group'], top['group'])}"
             f" (macro F1 drop {top['macro_f1_drop_mean']:.3f}, repair recall drop "
@@ -233,7 +233,7 @@ def glossary_terms(manifest=results.MANIFEST):
             "term": "Association vs cause",
             "category": EXPLAINING,
             "meaning": "Association: two things appear together. Correlation is one "
-            "number for this between two numeric columns; most of our columns are "
+            "number for this between two numeric features; most of our features are "
             "categories, so we say association. Neither shows that one thing "
             "causes the other.",
             "example": "Location is linked to pump condition; it does not show why "

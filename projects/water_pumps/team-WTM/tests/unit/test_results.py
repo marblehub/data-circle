@@ -75,7 +75,7 @@ def test_identity_names_run_model_columns_and_counts(manifest):
     assert identity.development_records == 47520
     assert identity.folds == 5
     caption = identity.caption()
-    assert "run-123" in caption and "`full` (22 columns)" in caption
+    assert "run-123" in caption and "`full` (22 features)" in caption
     assert "47,520 records" in caption
 
 
@@ -196,7 +196,7 @@ def test_importance_for_the_selected_run_is_shown_largest_first(manifest, tmp_pa
     write_importance(folder, manifest)
     table, _ = results.read_importance(manifest, folder)
     view = results.importance_view(table)
-    assert view["Column group"].tolist()[0].startswith("Location")
+    assert view["Feature group"].tolist()[0].startswith("Location")
 
 
 def test_importance_for_another_run_is_refused(manifest, tmp_path):
@@ -248,13 +248,13 @@ def test_ladder_view_orders_steps_and_computes_gains():
         }
     )
     view = results.ladder_view(table)
-    assert view["Step"].tolist()[0] == "13 base columns"
+    assert view["Step"].tolist()[0] == "13 base features"
     assert view["Gain"].round(2).tolist()[1:] == [0.02, 0.01, 0.04]
 
 
 def test_single_columns_report_matches_the_verified_ladder():
     view = results.read_single_columns()
-    assert view["Columns"].tolist()[-1] == "All 22 columns"
+    assert view["Features"].tolist()[-1] == "All 22 features"
     assert view["Macro F1"].is_monotonic_increasing
 
 

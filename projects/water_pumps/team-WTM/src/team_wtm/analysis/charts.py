@@ -24,11 +24,11 @@ INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 OPTION_LABELS = {
     "single_waterpoint_type": "One field: waterpoint type",
     "single_quantity": "Quantity only (quantity and quantity_group)",
-    "base": "base (13 columns)",
+    "base": "base (13 features)",
     "base_age": "+ age",
     "base_age_missing": "+ missing-value flags",
     "full_no_quantity": "full without quantity",
-    "full": "full (22 columns, final model)",
+    "full": "full (22 features, final model)",
 }
 
 
