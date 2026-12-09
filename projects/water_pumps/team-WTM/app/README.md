@@ -1,13 +1,8 @@
----
-title: "PumpWatch dashboard (Issue #27)"
-subtitle: "How to open and read the Team WTM results dashboard"
-author: "Tayaphon Rodsai (PM-3)"
-date: today
-format:
-  html:
-    toc: true
-    toc-depth: 2
----
+# PumpWatch dashboard (Issue #27)
+
+How to open and read the Team WTM results dashboard.
+
+*Author: Tayaphon Rodsai (PM-3)*
 
 ## What it is
 
@@ -53,10 +48,8 @@ browser opens by itself (or open that address yourself).
 
 **4. Stop it:** press **Ctrl+C** in the terminal.
 
-::: {.callout-note}
-The two maps need an **internet connection** to draw the country outlines.
-Everything else works offline.
-:::
+> **Note:** The two maps need an **internet connection** to draw the country
+> outlines. Everything else works offline.
 
 ## What is in it
 
@@ -64,9 +57,10 @@ Everything else works offline.
 |---|---|
 | 🏠 **Overview** | Problem, goal, research questions, hypotheses H1–H6, data, modelling approach, three key messages |
 | 📂 **The data** | Pumps per condition, a map of Tanzania by region, condition by group (quantity, extraction type, age, management) |
-| 📊 **Model results** | 1. The final model on the holdout · 2. Which columns make the model better (column ladder) · 3. Regions: seen vs unseen, missed repairs, map · 4. More column checks (H6, quantity) · 5. What the model relies on (permutation importance) · 6. Technical specifications |
+| 📊 **Model results** | 1. The final model on the holdout · 2. Which features make the model better (feature ladder) · 3. Regions: seen vs unseen, missed repairs, map · 4. More feature checks (H6, quantity) · 5. What the model relies on (permutation importance) · 6. Technical specifications |
 | 📝 **Summary & recommendations** | Main results, H1–H6 with their evidence, limitations and recommendations |
 | 📚 **Glossary** | Every technical term in plain English, with an example from our results |
+| 👥 **About us** | The team members and their GitHub profiles |
 
 The **sidebar** has a region picker. It changes the region spotlight in
 *Model results → Regions*.
@@ -76,7 +70,7 @@ The **sidebar** has a region picker. It changes the region spotlight in
 | Part | Source | Made by |
 |---|---|---|
 | Model comparison, holdout, scores per condition | `reports/sprint2/comparisons/`, `reports/sprint2/final/` | PM-4, Sprint 2 (#17) |
-| Column ladder, H6, regions, age | `reports/sprint2/feature_checks/pm3_*` | PM-3, Sprint 2 (#16) |
+| Feature ladder, H6, regions, age | `reports/sprint2/feature_checks/pm3_*` | PM-3, Sprint 2 (#16) |
 | Permutation importance | `reports/sprint2/feature_checks/pm3_importance_*` | PM-3, Sprint 3 (#27) |
 | Data overview (counts, map) | `reports/sprint3/pm3_overview_*` | PM-3, Sprint 3 (#27) |
 
