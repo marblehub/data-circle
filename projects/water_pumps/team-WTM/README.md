@@ -4,7 +4,7 @@
 
 > A team data-science project investigating Tanzanian water-pump functionality using exploratory data analysis, geospatial analysis, and machine learning, with a focus on producing useful insights for maintenance prioritisation.
 
-**Current status:** 🟡 Sprint 1: Exploratory Data Analysis
+**Current status:** 🟡 Sprint 2 closeout: summary and presentation prepared for review; Sprint 3 dashboard preparation on develop.
 
 ---
 
@@ -172,6 +172,12 @@ Main activities:
 ---
 
 ## Sprint 2: Model Development
+
+The [Sprint 2 summary](reports/sprint2/sprint2_summary.md) combines the model
+results, selected setup, delivery checks and limitations. See the
+[presentation](reports/sprint2/presentations/README.md) and
+[closeout/Sprint 3 handoff](reports/sprint2/closeout_and_sprint3_handoff.md).
+
 
 The [shared evaluation plan](reports/sprint2/evaluation_plan.md) defines the
 working splits, majority baseline and results format for issue #14.
