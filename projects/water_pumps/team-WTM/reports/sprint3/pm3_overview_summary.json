@@ -1,0 +1,21 @@
+{
+  "scope": "Descriptive counts of the labelled records (not model results).",
+  "source": {
+    "file": "training_cleaned.parquet",
+    "sha256": "9c442d2b98725f5eca64f6b9a778e7f772c4b1b752c693f7fc82f6c557dbe8e9"
+  },
+  "records": 59400,
+  "conditions": {
+    "functional": 32259,
+    "functional needs repair": 4317,
+    "non functional": 22824
+  },
+  "regions": {
+    "file": "pm3_overview_regions.csv",
+    "sha256": "0cf7b352b78ed2a17b96558b4a470f56eaa28c7115d344ab19c5f7b218b2bc61"
+  },
+  "groups": {
+    "file": "pm3_overview_groups.csv",
+    "sha256": "875281c35407e9a10c7f58ca1a53a9489825e547cfc226396a29d56afdba6b51"
+  }
+}

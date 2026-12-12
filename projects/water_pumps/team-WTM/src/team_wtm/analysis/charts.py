@@ -18,17 +18,17 @@ from team_wtm.analysis.feature_checks import (
 )
 
 # Reference palette (validated slots 1 and 2), recessive ink and grid.
-BLUE, ORANGE = "#2a78d6", "#eb6834"
+BLUE, ORANGE = "#3e6fa8", "#c97b55"  # same calm palette as the dashboard
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 OPTION_LABELS = {
     "single_waterpoint_type": "One field: waterpoint type",
     "single_quantity": "Quantity only (quantity and quantity_group)",
-    "base": "base (13 columns)",
+    "base": "base (13 features)",
     "base_age": "+ age",
     "base_age_missing": "+ missing-value flags",
     "full_no_quantity": "full without quantity",
-    "full": "full (22 columns, final model)",
+    "full": "full (22 features, final model)",
 }
 
 
@@ -88,7 +88,7 @@ def chart_feature_options(path):
         fontsize=11,
     )
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 
@@ -152,7 +152,7 @@ def chart_region_transfer(path):
         color=MUTED,
         fontsize=8,
     )
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=300)
     plt.close(fig)
 
 

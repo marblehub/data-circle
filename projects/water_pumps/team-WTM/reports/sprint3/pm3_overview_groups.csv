@@ -1,0 +1,24 @@
+variable,value,pumps,functional,functional needs repair,non functional
+Water quantity,dry,6246,157,37,6052
+Water quantity,enough,33186,21648,2400,9138
+Water quantity,insufficient,15129,7916,1450,5763
+Water quantity,seasonal,4050,2325,416,1309
+Water quantity,unknown,789,213,14,562
+Extraction type,gravity,26780,16048,2701,8031
+Extraction type,handpump,16456,10375,995,5086
+Extraction type,motorpump,2987,1135,138,1714
+Extraction type,other,6430,1029,206,5195
+Extraction type,rope pump,451,293,17,141
+Extraction type,submersible,6179,3329,253,2597
+Extraction type,wind-powered,117,50,7,60
+Pump age,0–5 years,11630,8319,527,2784
+Pump age,11–20 years,9456,5448,633,3375
+Pump age,21–30 years,5633,2494,416,2723
+Pump age,31+ years,6336,1991,493,3852
+Pump age,6–10 years,5627,3448,459,1720
+Pump age,unknown,20718,10559,1789,8370
+Management group,commercial,3638,2235,117,1286
+Management group,other,943,528,56,359
+Management group,parastatal,1768,1020,211,537
+Management group,unknown,561,224,27,310
+Management group,user-group,52490,28252,3906,20332
