@@ -1,0 +1,4 @@
+﻿id,population,construction_year,date_recorded,longitude,latitude,gps_height,extraction_type_class,waterpoint_type_group,source_type,management_group,payment_type,scheme_management,permit,public_meeting,water_quality,quantity,quantity_group,region,basin
+1001,120,2000,2020-01-01,35.5,-6.2,1200,gravity,communal standpipe,spring,user-group,never pay,VWC,True,True,soft,enough,enough,Iringa,Rufiji
+1002,0,1995,2020-02-01,36.0,-7.0,1100,handpump,hand pump,borehole,user-group,monthly,VWC,False,True,soft,dry,dry,Mara,Lake Victoria
+1003,250,2010,2020-03-01,34.8,-5.5,1300,gravity,communal standpipe,spring,user-group,never pay,Other,True,False,salty,enough,enough,Dodoma,Wami
